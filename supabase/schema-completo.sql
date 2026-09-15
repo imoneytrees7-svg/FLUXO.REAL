@@ -722,7 +722,7 @@ BEGIN
 END $;
 
 -- ============================================================================
--- PARTE 9 — PRivilégios DE EXECUÇÃO DAS FUNÇÕES (endurecimento)
+-- PARTE 9 — PRIVILÉGIOS DE EXECUÇÃO DAS FUNÇÕES (endurecimento)
 -- ============================================================================
 -- O Postgres concede EXECUTE ao grupo PUBLIC por padrão. As funções
 -- privilegiadas ficam restritas a autenticados; os helpers de leitura
