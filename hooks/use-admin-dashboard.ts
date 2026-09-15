@@ -50,6 +50,7 @@ export function useAdminDashboard() {
     upcomingAppointments,
     financials,
     realtimeConnected,
+    loading: !store.getLoaded(),
     dailyRevenue: financials.dailyRevenue,
     appointmentsCount: financials.appointmentsToday,
     avgTicket: financials.avgTicket,

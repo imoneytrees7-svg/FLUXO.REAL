@@ -14,22 +14,34 @@ import {
   deleteService,
 } from '@/lib/service-store';
 import type { BarberService, ServiceFormValues } from '@/lib/service-types';
-import { Scissors, Plus, Search, Pencil, Trash2, Percent, Eye, EyeOff } from 'lucide-react';
+import { EmptyState } from '@/components/ui/empty-state';
+import { notifySuccess, notifyError } from '@/lib/notify';
+import { TableRowsSkeleton } from '@/components/ui/skeletons';
+import { Scissors, Plus, Search, Pencil, Trash2, Percent, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 type FormTarget = { mode: 'new' } | { mode: 'edit'; service: BarberService };
 
 export default function ServicosPage() {
   const [items, setItems] = useState<BarberService[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [selected, setSelected] = useState<BarberService | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [formTarget, setFormTarget] = useState<FormTarget | null>(null);
   const [query, setQuery] = useState('');
 
   useEffect(() => {
-    const unsubscribe = subscribeServices(() => setItems([...getServices()]));
+    const unsubscribe = subscribeServices(() => {
+      setItems([...getServices()]);
+      setLoading(false);
+    });
     setItems([...getServices()]);
-    return unsubscribe;
+    const t = setTimeout(() => setLoading(false), 2500);
+    return () => {
+      unsubscribe();
+      clearTimeout(t);
+    };
   }, []);
 
   const filtered = useMemo(
@@ -43,10 +55,42 @@ export default function ServicosPage() {
   );
 
   const handleSave = (values: ServiceFormValues) => {
-    upsertService({
-      ...values,
-      id: formTarget?.mode === 'edit' ? formTarget.service.id : undefined,
-    });
+    const isEdit = formTarget?.mode === 'edit';
+    try {
+      upsertService({
+        ...values,
+        id: isEdit ? formTarget.service.id : undefined,
+      });
+      notifySuccess(
+        isEdit ? 'Serviço atualizado!' : 'Serviço cadastrado!',
+        `${values.title} já aparece na vitrine de agendamento.`,
+      );
+    } catch {
+      notifyError('Erro ao salvar serviço', 'Verifique os dados e tente novamente.');
+    }
+  };
+
+  const handleToggleActive = (service: BarberService) => {
+    setServiceActive(service.id, !service.active);
+    notifySuccess(
+      service.active ? 'Serviço desativado.' : 'Serviço ativado!',
+      service.active
+        ? `${service.title} saiu da vitrine de agendamento.`
+        : `${service.title} está disponível para agendamento.`,
+    );
+  };
+
+  const handleDelete = async (service: BarberService) => {
+    if (!confirm(`Excluir "${service.title}"? Esta ação não pode ser desfeita.`)) return;
+    setDeletingId(service.id);
+    try {
+      deleteService(service.id);
+      notifySuccess('Serviço removido com sucesso.', `${service.title} não faz parte mais do catálogo.`);
+    } catch {
+      notifyError('Erro ao remover serviço', 'Tente novamente em instantes.');
+    } finally {
+      setDeletingId(null);
+    }
   };
 
   return (
@@ -89,7 +133,11 @@ export default function ServicosPage() {
       </div>
 
       {/* Grid */}
-      {filtered.length > 0 ? (
+      {loading ? (
+        <div className="rounded-2xl bg-white p-5 shadow-card">
+          <TableRowsSkeleton rows={4} cols={4} />
+        </div>
+      ) : filtered.length > 0 ? (
         <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {filtered.map((service) => (
             <div key={service.id} className="relative group/card">
@@ -101,7 +149,7 @@ export default function ServicosPage() {
               </span>
               {/* Active toggle chip */}
               <button
-                onClick={() => setServiceActive(service.id, !service.active)}
+                onClick={() => handleToggleActive(service)}
                 className={cn(
                   'absolute top-3 right-3 z-10 flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-semibold backdrop-blur-sm transition-colors',
                   service.active
@@ -116,6 +164,21 @@ export default function ServicosPage() {
             </div>
           ))}
         </div>
+      ) : items.length === 0 ? (
+        <EmptyState
+          icon={Scissors}
+          title="Sua barbearia ainda não possui serviços cadastrados."
+          description="Cadastre o primeiro serviço para que seus clientes possam agendar pelo link público."
+          action={
+            <button
+              onClick={() => setFormTarget({ mode: 'new' })}
+              className="inline-flex items-center gap-2 rounded-lg bg-couro-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-couro-500"
+            >
+              <Plus className="h-4 w-4" strokeWidth={2.5} />
+              Cadastrar Primeiro Serviço
+            </button>
+          }
+        />
       ) : (
         <div className="flex flex-col items-center justify-center py-20 text-center">
           <Scissors className="h-10 w-10 text-zinc-600 mb-3" strokeWidth={1.5} />
@@ -148,13 +211,16 @@ export default function ServicosPage() {
             </button>
             <button
               onClick={() => {
-                if (confirm(`Excluir "${service.title}"? Esta ação não pode ser desfeita.`)) {
-                  deleteService(service.id);
-                }
+                void handleDelete(service);
               }}
-              className="flex items-center gap-1.5 rounded-lg bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-400 transition-colors hover:bg-red-500/20"
+              disabled={deletingId === service.id}
+              className="flex items-center gap-1.5 rounded-lg bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-400 transition-colors hover:bg-red-500/20 disabled:opacity-60"
             >
-              <Trash2 className="h-3.5 w-3.5" />
+              {deletingId === service.id ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Trash2 className="h-3.5 w-3.5" />
+              )}
               Excluir
             </button>
           </div>

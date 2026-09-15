@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { ImagePlus, Loader2, X } from 'lucide-react';
+import { ImagePlus, Loader2, X, CalendarCheck } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { notifySuccess } from '@/lib/notify';
 import {
   Dialog,
   DialogContent,
@@ -53,6 +55,7 @@ export function BarberFormDialog({ open, barber, onOpenChange, onSave }: BarberF
     setPhotoUrl(barber?.photoUrl ?? '');
     setActive(barber?.active ?? true);
     setVipOnly(barber?.onlyFixedClients ?? false);
+    setGcalConnected(false);
   }, [open, barber]);
 
   const handleFile = (file: File | undefined) => {
@@ -95,6 +98,8 @@ export function BarberFormDialog({ open, barber, onOpenChange, onSave }: BarberF
       onOpenChange(false);
     }, 350);
   };
+
+  const [gcalConnected, setGcalConnected] = useState(false);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -223,6 +228,65 @@ export function BarberFormDialog({ open, barber, onOpenChange, onSave }: BarberF
           >
             {saving && <Loader2 className="h-4 w-4 animate-spin" />}
             {barber ? 'Salvar alterações' : 'Cadastrar profissional'}
+          </button>
+        </div>
+
+        {/* Google Calendar per-barber integration */}
+        <div className="mt-4 flex items-center justify-between rounded-xl border border-chumbo-700 bg-chumbo-900 p-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div
+              className={cn(
+                'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg',
+                gcalConnected ? 'bg-emerald-500/15' : 'bg-chumbo-800',
+              )}
+            >
+              <CalendarCheck
+                className={cn('h-4.5 w-4.5 h-5 w-5', gcalConnected ? 'text-emerald-400' : 'text-zinc-500')}
+                strokeWidth={1.75}
+              />
+            </div>
+            <div className="min-w-0">
+              <p className="flex items-center gap-1.5 text-xs font-semibold text-zinc-200">
+                Google Agenda
+                {gcalConnected && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[9px] font-bold uppercase text-emerald-400">
+                    <span className="relative flex h-1.5 w-1.5">
+                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
+                      <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                    </span>
+                    Conectado e Sincronizado
+                  </span>
+                )}
+              </p>
+              <p className="truncate text-[11px] text-zinc-500">
+                {gcalConnected
+                  ? 'Os agendamentos deste profissional são enviados ao calendário.'
+                  : 'Ative para sincronizar a agenda dele com o Google.'}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              const next = !gcalConnected;
+              setGcalConnected(next);
+              notifySuccess(
+                next
+                  ? 'Google Agenda Conectado e Sincronizado!'
+                  : 'Google Agenda desconectado.',
+                next
+                  ? `A agenda de ${name.trim() || 'barbeiro'} será sincronizada.`
+                  : 'A sincronização foi pausada.',
+              );
+            }}
+            className={cn(
+              'shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition-colors',
+              gcalConnected
+                ? 'border border-chumbo-700 text-zinc-400 hover:bg-chumbo-800'
+                : 'bg-couro-600 text-white hover:bg-couro-500',
+            )}
+          >
+            {gcalConnected ? 'Desconectar' : 'Conectar'}
           </button>
         </div>
       </DialogContent>

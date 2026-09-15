@@ -35,6 +35,7 @@ import {
   Crown,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { notifySuccess, notifyError, notifyInfo } from '@/lib/notify';
 import type { LucideIcon } from 'lucide-react';
 
 type IntegrationStatus = 'conectado' | 'desconectado';
@@ -72,9 +73,20 @@ export default function ConfiguracoesPage() {
 
   const toggleCalendar = async () => {
     setCalendarBusy(true);
+    const willConnect = calendarStatus !== 'conectado';
     try {
-      await setCalendarConnection(calendarStatus !== 'conectado');
+      await setCalendarConnection(willConnect);
       await loadCalendarState();
+      if (willConnect) {
+        notifySuccess(
+          'Google Agenda conectado e sincronizado!',
+          'Os agendamentos passarão a aparecer no calendário.',
+        );
+      } else {
+        notifyInfo('Google Agenda desconectado.', 'A sincronização foi pausada.');
+      }
+    } catch {
+      notifyError('Erro na integração', 'Não foi possível alterar a conexão. Tente novamente.');
     } finally {
       setCalendarBusy(false);
     }
@@ -95,14 +107,19 @@ export default function ConfiguracoesPage() {
   };
 
   const handleSave = async () => {
-    const next = await saveShopSettings({
-      ...shop,
-      slug: slugify(shop.slug),
-      primaryColor: isValidHex(shop.primaryColor) ? shop.primaryColor : '#D97706',
-    });
-    setShop(next);
-    setSaved(true);
-    window.setTimeout(() => setSaved(false), 2500);
+    try {
+      const next = await saveShopSettings({
+        ...shop,
+        slug: slugify(shop.slug),
+        primaryColor: isValidHex(shop.primaryColor) ? shop.primaryColor : '#D97706',
+      });
+      setShop(next);
+      setSaved(true);
+      notifySuccess('Configurações da barbearia atualizadas!');
+      window.setTimeout(() => setSaved(false), 2500);
+    } catch {
+      notifyError('Erro ao salvar', 'Não foi possível salvar as configurações. Tente novamente.');
+    }
   };
 
   const colorValid = isValidHex(shop.primaryColor);
@@ -484,8 +501,21 @@ export default function ConfiguracoesPage() {
               )}
             </div>
             <div>
-              <p className="text-sm font-semibold text-chumbo-900">
-                {calendarBusy ? 'Sincronizando...' : calendarStatus === 'conectado' ? 'Conectado' : 'Desconectado'}
+              <p className="flex items-center gap-2 text-sm font-semibold text-chumbo-900">
+                {calendarBusy
+                  ? 'Sincronizando...'
+                  : calendarStatus === 'conectado'
+                    ? 'Google Agenda Conectado e Sincronizado'
+                    : 'Desconectado'}
+                {calendarStatus === 'conectado' && !calendarBusy && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-600">
+                    <span className="relative flex h-1.5 w-1.5">
+                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
+                      <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                    </span>
+                    ao vivo
+                  </span>
+                )}
               </p>
               <p className="text-xs text-zinc-500">
                 {calendarStatus === 'conectado'

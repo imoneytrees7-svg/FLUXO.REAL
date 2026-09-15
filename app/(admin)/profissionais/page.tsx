@@ -32,6 +32,9 @@ import {
 } from '@/lib/barber-service';
 import type { Barber, DaySchedule, WeekDayIndex } from '@/lib/barber-types';
 import { defaultWeekSchedule, WEEKDAY_LABELS } from '@/lib/barber-types';
+import { EmptyState } from '@/components/ui/empty-state';
+import { notifySuccess } from '@/lib/notify';
+import { ListRowSkeleton } from '@/components/ui/skeletons';
 import { cn } from '@/lib/utils';
 
 type FormTarget = { mode: 'new' } | { mode: 'edit'; barber: Barber };
@@ -39,17 +42,26 @@ type ScheduleTarget = Barber | null;
 
 export default function ProfessionalsPage() {
   const [barbers, setBarbers] = useState<Barber[]>([]);
+  const [loading, setLoading] = useState(true);
   const [formTarget, setFormTarget] = useState<FormTarget | null>(null);
   const [scheduleTarget, setScheduleTarget] = useState<ScheduleTarget>(null);
 
   useEffect(() => {
-    const unsubscribe = subscribeBarbers(() => setBarbers([...getBarbers()]));
+    const unsubscribe = subscribeBarbers(() => {
+      setBarbers([...getBarbers()]);
+      setLoading(false);
+    });
     setBarbers([...getBarbers()]);
-    return unsubscribe;
+    const t = setTimeout(() => setLoading(false), 2500);
+    return () => {
+      unsubscribe();
+      clearTimeout(t);
+    };
   }, []);
 
   const handleSaveForm = useCallback((values: BarberFormValues) => {
     const existing = getBarbers().find((b) => b.id === values.id);
+    const isEdit = Boolean(values.id) && getBarbers().some((b) => b.id === values.id);
     upsertBarber({
       id: values.id,
       name: values.name,
@@ -63,6 +75,10 @@ export default function ProfessionalsPage() {
       schedule: existing?.schedule ?? defaultWeekSchedule(),
       blocks: existing?.blocks ?? [],
     });
+    notifySuccess(
+      isEdit ? 'Profissional atualizado!' : 'Barbeiro adicionado!',
+      `${values.name.split(' ')[0]} já está ${isEdit ? 'no' : 'na'} equipe.`,
+    );
   }, []);
 
   const handleSaveSchedule = useCallback(
@@ -117,17 +133,46 @@ export default function ProfessionalsPage() {
       </div>
 
       {/* Cards */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
-        {barbers.map((barber) => (
-          <BarberCard
-            key={barber.id}
-            barber={barber}
-            onEdit={() => setFormTarget({ mode: 'edit', barber })}
-            onOpenSchedule={() => setScheduleTarget(barber)}
-            onToggleActive={() => setBarberActive(barber.id, !barber.active)}
-          />
-        ))}
-      </div>
+      {loading ? (
+        <div className="rounded-2xl bg-white p-5 shadow-card">
+          <ListRowSkeleton count={3} />
+        </div>
+      ) : barbers.length === 0 ? (
+        <EmptyState
+          icon={Users}
+          title="Nenhum profissional cadastrado."
+          description="Adicione barbeiros para distribuir os agendamentos e definir as jornadas de trabalho."
+          action={
+            <button
+              onClick={() => setFormTarget({ mode: 'new' })}
+              className="inline-flex items-center gap-2 rounded-lg bg-couro-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-couro-500"
+            >
+              <UserPlus className="h-4 w-4" strokeWidth={2.5} />
+              Adicionar Barbeiro
+            </button>
+          }
+        />
+      ) : (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
+          {barbers.map((barber) => (
+            <BarberCard
+              key={barber.id}
+              barber={barber}
+              onEdit={() => setFormTarget({ mode: 'edit', barber })}
+              onOpenSchedule={() => setScheduleTarget(barber)}
+              onToggleActive={() => {
+                setBarberActive(barber.id, !barber.active);
+                notifySuccess(
+                  barber.active ? 'Profissional desativado.' : 'Profissional ativado!',
+                  barber.active
+                    ? `${barber.name} não recebe novos agendamentos.`
+                    : `${barber.name} está disponível para agendamento.`,
+                );
+              }}
+            />
+          ))}
+        </div>
+      )}
 
       <BarberFormDialog
         open={formTarget !== null}

@@ -13,6 +13,7 @@ import { resolveCommissionForService } from '@/lib/financial-service';
 import { useSlotAvailability } from '@/hooks/use-booking-routing';
 import { getShopSettings, subscribeShopSettings } from '@/lib/settings-service';
 import { shade, readableOn, hexToRgba } from '@/lib/color';
+import { notifySuccess, notifyError } from '@/lib/notify';
 import { cn } from '@/lib/utils';
 import {
   Scissors,
@@ -200,8 +201,9 @@ export function ClientBookingFlow({
       }
 
       const calendar = await fetchCalendarConnection();
+      let syncedToCalendar = false;
       if (calendar.connected) {
-        await syncBookingToGoogle({
+        const eventId = await syncBookingToGoogle({
           professionalId: barberId ?? 'rafael',
           clientName: clientName.trim(),
           clientPhone: clientPhone.trim(),
@@ -209,13 +211,21 @@ export function ClientBookingFlow({
           dateIso,
           time: confirmation.time,
         });
+        syncedToCalendar = Boolean(eventId);
       }
 
       setConfirming(false);
       setConfirmed(true);
+      notifySuccess(
+        'Agendamento realizado com sucesso!',
+        syncedToCalendar
+          ? 'Sincronizado com o Google Agenda.'
+          : `Esperamos você em ${confirmation.dateIso.split('-').reverse().join('/')} às ${confirmation.time}.`,
+      );
     } catch {
       setContactError('Não foi possível concluir o agendamento. Tente novamente.');
       setConfirming(false);
+      notifyError('Erro no agendamento', 'Não foi possível concluir. Tente novamente.');
     }
   };
 

@@ -1,11 +1,15 @@
 'use client';
 
-import { useState } from 'react';
 import { AppShell } from '@/components/layout/app-shell';
 import { useAdminDashboard, type AdminAppointment } from '@/hooks/use-admin-dashboard';
 import { getBookingStore } from '@/lib/booking-store';
-import { Scissors, User, Calendar as CalendarIcon, ChevronLeft, ChevronRight, Plus, Crown, Check } from 'lucide-react';
+import { Scissors, User, Calendar as CalendarIcon, ChevronLeft, ChevronRight, Plus, Crown, Check, Share2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { EmptyState } from '@/components/ui/empty-state';
+import { ListRowSkeleton } from '@/components/ui/skeletons';
+import { notifySuccess, notifyError } from '@/lib/notify';
+import { getShopSettings, subscribeShopSettings } from '@/lib/settings-service';
+import { useEffect, useState } from 'react';
 
 const statusConfig: Record<AdminAppointment['status'], { label: string; className: string }> = {
   agendado: { label: 'Agendado', className: 'bg-blue-50 text-blue-600' },
@@ -17,14 +21,38 @@ const statusConfig: Record<AdminAppointment['status'], { label: string; classNam
 const barberNames = ['Todos', 'Rafael', 'Diego', 'Marcos'];
 
 export default function AgendaPage() {
-  const { appointments } = useAdminDashboard();
+  const { appointments, loading } = useAdminDashboard();
   const [filter, setFilter] = useState('Todos');
+  const [copied, setCopied] = useState(false);
+  const [slug, setSlug] = useState(getShopSettings().slug);
+
+  useEffect(() => subscribeShopSettings(() => setSlug(getShopSettings().slug)), []);
+
+  const copyPublicLink = async () => {
+    const url = typeof window === 'undefined'
+      ? `/agendar/${slug}`
+      : `${window.location.origin}/agendar/${slug}`;
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      const input = document.createElement('input');
+      input.value = url;
+      document.body.appendChild(input);
+      input.select();
+      document.execCommand('copy');
+      document.body.removeChild(input);
+    }
+    setCopied(true);
+    notifySuccess('Link copiado!', 'Compartilhe com seus clientes.');
+    setTimeout(() => setCopied(false), 2000);
+  };
 
   const completeAppointment = async (id: string) => {
     try {
       await getBookingStore().updateStatus(id, 'concluido');
+      notifySuccess('Agendamento concluído!', 'O serviço foi validado e entra no faturamento.');
     } catch {
-      // local state stays consistent; realtime recovers the rest
+      notifyError('Erro ao concluir agendamento', 'Tente novamente em instantes.');
     }
   };
 
@@ -90,11 +118,30 @@ export default function AgendaPage() {
 
       <div className="rounded-2xl bg-white p-4 sm:p-6 shadow-card animate-fade-in-up">
         <div className="space-y-1">
-          {sorted.length === 0 && (
-            <p className="py-8 text-center text-sm text-zinc-400">
-              Nenhum agendamento para este filtro.
-            </p>
-          )}
+          {loading ? (
+            <ListRowSkeleton count={5} />
+          ) : sorted.length === 0 ? (
+            appointments.length === 0 ? (
+              <EmptyState
+                icon={CalendarIcon}
+                title="Nenhum agendamento para hoje."
+                description="Compartilhe seu link público para receber agendamentos!"
+                action={
+                  <button
+                    onClick={() => void copyPublicLink()}
+                    className="inline-flex items-center gap-2 rounded-lg bg-couro-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-couro-500"
+                  >
+                    {copied ? <Check className="h-4 w-4" /> : <Share2 className="h-4 w-4" />}
+                    {copied ? 'Link copiado!' : 'Copiar Link da Barbearia'}
+                  </button>
+                }
+              />
+            ) : (
+              <p className="py-8 text-center text-sm text-zinc-400">
+                Nenhum agendamento para este filtro.
+              </p>
+            )
+          ) : null}
           {sorted.map((apt) => {
             const status = statusConfig[apt.status];
             return (

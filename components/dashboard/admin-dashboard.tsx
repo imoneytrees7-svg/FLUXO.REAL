@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { AppShell } from '@/components/layout/app-shell';
 import { MetricCard } from '@/components/dashboard/metric-card';
 import { MovementChart } from '@/components/dashboard/movement-chart';
@@ -8,11 +9,15 @@ import { TopBarbers } from '@/components/dashboard/top-barbers';
 import { OnboardingWidget } from '@/components/dashboard/onboarding-widget';
 import { ApprovalsWidget } from '@/components/dashboard/approvals-widget';
 import { useAdminDashboard } from '@/hooks/use-admin-dashboard';
+import { MetricCardSkeleton, ListRowSkeleton } from '@/components/ui/skeletons';
+import { DashboardEmptyState } from '@/components/dashboard/dashboard-empty-state';
+import { notifyInfo } from '@/lib/notify';
 import { USE_MOCK_DATA } from '@/lib/config';
 import { FlaskConical, DollarSign, Receipt, TrendingUp, Users, CalendarDays, ArrowUpRight } from 'lucide-react';
 
 export function AdminDashboard() {
-  const { financials, upcomingAppointments, appointmentsCount, dailyRevenue, avgTicket, profit } = useAdminDashboard();
+  const { financials, upcomingAppointments, appointmentsCount, dailyRevenue, avgTicket, profit, loading } = useAdminDashboard();
+  const [period, setPeriod] = useState('Hoje');
 
   const formatBRL = (v: number) =>
     v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 0, maximumFractionDigits: 0 });
@@ -38,12 +43,22 @@ export function AdminDashboard() {
           </h1>
         </div>
         <div className="flex items-center gap-2">
-          <select className="rounded-lg border border-chumbo-700 bg-chumbo-800 px-3 py-2 text-sm text-zinc-200 outline-none focus:border-couro-500">
+          <select
+            value={period}
+            onChange={(e) => setPeriod(e.target.value)}
+            className="rounded-lg border border-chumbo-700 bg-chumbo-800 px-3 py-2 text-sm text-zinc-200 outline-none focus:border-couro-500"
+            aria-label="Período do dashboard"
+          >
             <option>Hoje</option>
             <option>Últimos 7 dias</option>
             <option>Este mês</option>
           </select>
-          <button className="inline-flex items-center gap-1.5 rounded-lg bg-couro-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-couro-700">
+          <button
+            onClick={() => {
+              notifyInfo('Relatório em preparação', 'O relatório financeiro completo estará disponível na próxima atualização.');
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-couro-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-couro-700"
+          >
             <ArrowUpRight className="h-4 w-4" />
             Relatório
           </button>
@@ -53,31 +68,42 @@ export function AdminDashboard() {
       <OnboardingWidget />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
-        <MetricCard
-          label="Faturamento do Dia"
-          value={formatBRL(dailyRevenue)}
-          delta={{ value: '12,5%', positive: true }}
-          icon={DollarSign}
-          accent
-        />
-        <MetricCard
-          label="Ticket Médio"
-          value={formatBRL(avgTicket)}
-          delta={{ value: '4,2%', positive: true }}
-          icon={Receipt}
-        />
-        <MetricCard
-          label="Lucro Líquido"
-          value={formatBRL(profit)}
-          delta={{ value: '8,1%', positive: true }}
-          icon={TrendingUp}
-        />
-        <MetricCard
-          label="Agendamentos Hoje"
-          value={String(appointmentsCount)}
-          delta={{ value: '3,4%', positive: false }}
-          icon={Users}
-        />
+        {loading ? (
+          <>
+            <MetricCardSkeleton />
+            <MetricCardSkeleton />
+            <MetricCardSkeleton />
+            <MetricCardSkeleton />
+          </>
+        ) : (
+          <>
+            <MetricCard
+              label="Faturamento do Dia"
+              value={formatBRL(dailyRevenue)}
+              delta={{ value: '12,5%', positive: true }}
+              icon={DollarSign}
+              accent
+            />
+            <MetricCard
+              label="Ticket Médio"
+              value={formatBRL(avgTicket)}
+              delta={{ value: '4,2%', positive: true }}
+              icon={Receipt}
+            />
+            <MetricCard
+              label="Lucro Líquido"
+              value={formatBRL(profit)}
+              delta={{ value: '8,1%', positive: true }}
+              icon={TrendingUp}
+            />
+            <MetricCard
+              label="Agendamentos Hoje"
+              value={String(appointmentsCount)}
+              delta={{ value: '3,4%', positive: false }}
+              icon={Users}
+            />
+          </>
+        )}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
@@ -89,7 +115,15 @@ export function AdminDashboard() {
         </div>
       </div>
 
-      <RecentAppointments appointments={upcomingAppointments} />
+      {loading ? (
+        <div className="rounded-2xl bg-white p-5 shadow-card">
+          <ListRowSkeleton count={5} />
+        </div>
+      ) : upcomingAppointments.length === 0 ? (
+        <DashboardEmptyState />
+      ) : (
+        <RecentAppointments appointments={upcomingAppointments} />
+      )}
     </AppShell>
   );
 }

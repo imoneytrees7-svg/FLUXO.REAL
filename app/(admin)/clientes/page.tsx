@@ -24,6 +24,9 @@ import {
   whatsappDeepLink,
 } from '@/lib/client-service';
 import { getShopSettings, subscribeShopSettings } from '@/lib/settings-service';
+import { EmptyState } from '@/components/ui/empty-state';
+import { TableRowsSkeleton } from '@/components/ui/skeletons';
+import { notifySuccess } from '@/lib/notify';
 import type { ClientCrmRecord, ClientFilter } from '@/lib/client-types';
 
 const FILTERS: Array<{ id: ClientFilter; label: string }> = [
@@ -56,6 +59,7 @@ function lastVisitLabel(iso: string | null): string {
 export default function ClientesPage() {
   const [clients, setClients] = useState<ClientCrmRecord[]>([]);
   const [version, setVersion] = useState(0);
+  const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<ClientFilter>('all');
   const [shopName, setShopName] = useState('Barbearia Navalha');
@@ -71,7 +75,10 @@ export default function ClientesPage() {
     let cancelled = false;
     (async () => {
       const merged = await loadClientVipFlags();
-      if (!cancelled) setClients(merged);
+      if (!cancelled) {
+        setClients(merged);
+        setLoading(false);
+      }
     })();
     return () => {
       cancelled = true;
@@ -106,6 +113,9 @@ export default function ClientesPage() {
       prev.map((c) => (c.phoneDigits === client.phoneDigits ? { ...c, isVip: next } : c)),
     );
     await setClientVip({ ...client, isVip: next });
+    notifySuccess(
+      next ? `${client.name} marcado como VIP.` : `${client.name} saiu da lista VIP.`,
+    );
   };
 
   return (
@@ -230,14 +240,21 @@ export default function ClientesPage() {
           ))}
         </div>
 
-        {visible.length === 0 && (
-          <div className="flex flex-col items-center justify-center py-16 text-center">
-            <Users className="mb-3 h-10 w-10 text-zinc-600" strokeWidth={1.5} />
-            <p className="text-sm text-zinc-400">
-              Nenhum cliente encontrado para os filtros atuais.
-            </p>
-          </div>
-        )}
+        {visible.length === 0 &&
+          (clients.length === 0 ? (
+            <EmptyState
+              icon={Users}
+              title="Sua base de clientes está vazia."
+              description="Clientes serão adicionados automaticamente a cada novo agendamento."
+            />
+          ) : (
+            <div className="flex flex-col items-center justify-center py-16 text-center">
+              <Users className="mb-3 h-10 w-10 text-zinc-600" strokeWidth={1.5} />
+              <p className="text-sm text-zinc-400">
+                Nenhum cliente encontrado para os filtros atuais.
+              </p>
+            </div>
+          ))}
       </div>
     </AppShell>
   );
