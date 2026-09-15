@@ -98,17 +98,17 @@ export async function loginWithEmail(
   return user;
 }
 
-export async function loginWithGoogle(redirectTo?: string | null): Promise<void> {
+export async function loginWithGoogle(): Promise<void> {
   if (USE_MOCK_DATA) {
     throw { message: 'Login com Google indisponível no modo demonstração.' } as AuthErrorShape;
   }
+  // Always land on the default entry route; the profile check there routes
+  // clients and admins to their own areas.
   const { error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
     options: {
       redirectTo:
-        typeof window !== 'undefined'
-          ? `${window.location.origin}/login${redirectTo ? `?redirect=${encodeURIComponent(redirectTo)}` : ''}`
-          : undefined,
+        typeof window !== 'undefined' ? `${window.location.origin}/login` : undefined,
     },
   });
   if (error) throw { message: mapSupabaseError(error.message) } as AuthErrorShape;

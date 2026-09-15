@@ -1,10 +1,10 @@
 'use client';
 
-import { useState, FormEvent } from 'react';
+import { useState, useEffect, FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { Mail, Lock, Eye, EyeOff, Loader2, User as UserIcon, Scissors, Ticket } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { loginWithEmail, signUpWithEmail, loginWithGoogle, isMockMode } from '@/lib/auth-service';
+import { loginWithEmail, signUpWithEmail, loginWithGoogle, getSessionUser, isMockMode } from '@/lib/auth-service';
 import { USE_MOCK_DATA } from '@/lib/config';
 import type { UserRole } from '@/lib/auth-types';
 
@@ -32,12 +32,28 @@ export function UnifiedLogin({
 
   const [googleLoading, setGoogleLoading] = useState(false);
 
+  useEffect(() => {
+    void getSessionUser().then((user) => {
+      if (!user) return;
+      if (user.role === 'client') {
+        router.replace(redirectTo || '/agendar/barbearia-navalha');
+      } else if (user.status === 'pending') {
+        router.replace('/aguardando-aprovacao');
+      } else if (!user.barbershopId) {
+        router.replace('/criar-barbearia');
+      } else {
+        router.replace('/admin/dashboard');
+      }
+      router.refresh();
+    });
+  }, [router, redirectTo]);
+
   const handleGoogle = async () => {
     setError('');
     setInfo('');
     setGoogleLoading(true);
     try {
-      await loginWithGoogle(redirectTo);
+      await loginWithGoogle();
     } catch (err) {
       const shape = err as { message?: string };
       setError(shape?.message || 'Não foi possível iniciar o login com Google.');
