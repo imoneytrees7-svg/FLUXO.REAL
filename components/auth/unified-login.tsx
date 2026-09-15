@@ -4,7 +4,7 @@ import { useState, FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { Mail, Lock, Eye, EyeOff, Loader2, User as UserIcon, Scissors, Ticket } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { loginWithEmail, signUpWithEmail, isMockMode } from '@/lib/auth-service';
+import { loginWithEmail, signUpWithEmail, loginWithGoogle, isMockMode } from '@/lib/auth-service';
 import { USE_MOCK_DATA } from '@/lib/config';
 import type { UserRole } from '@/lib/auth-types';
 
@@ -30,8 +30,19 @@ export function UnifiedLogin({
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
 
-  const handleGoogle = () => {
-    setError('Login com Google não disponível nesta versão. Use e-mail e senha.');
+  const [googleLoading, setGoogleLoading] = useState(false);
+
+  const handleGoogle = async () => {
+    setError('');
+    setInfo('');
+    setGoogleLoading(true);
+    try {
+      await loginWithGoogle(redirectTo);
+    } catch (err) {
+      const shape = err as { message?: string };
+      setError(shape?.message || 'Não foi possível iniciar o login com Google.');
+      setGoogleLoading(false);
+    }
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -294,10 +305,33 @@ export function UnifiedLogin({
           {!isMockMode() && (
             <button
               type="button"
-              onClick={handleGoogle}
-              className="mt-4 w-full rounded-lg border border-chumbo-700/60 py-2.5 text-xs font-medium text-zinc-500 transition-colors hover:text-zinc-300"
+              onClick={() => void handleGoogle()}
+              disabled={googleLoading}
+              className="mt-4 flex w-full items-center justify-center gap-2.5 rounded-lg border border-chumbo-700 bg-chumbo-900 py-2.5 text-sm font-medium text-zinc-200 transition-colors hover:bg-chumbo-700 hover:text-white disabled:opacity-70"
             >
-              Entrar com Google (em breve)
+              {googleLoading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    fill="#EA4335"
+                    d="M12 5.04c1.62 0 3.06.56 4.2 1.64l3.12-3.12C17.46 1.8 14.96.72 12 .72 7.44.72 3.56 3.36 1.68 7.16l3.66 2.84C6.24 7.12 8.88 5.04 12 5.04z"
+                  />
+                  <path
+                    fill="#4285F4"
+                    d="M23.28 12.26c0-.8-.08-1.56-.2-2.26H12v4.52h6.34c-.28 1.48-1.1 2.74-2.36 3.58l3.62 2.8c2.12-1.96 3.68-4.84 3.68-8.64z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M5.34 14.32c-.24-.72-.38-1.5-.38-2.32s.14-1.6.38-2.32L1.68 6.84C.9 8.44.44 10.16.44 12s.46 3.56 1.24 5.16l3.66-2.84z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M12 23.28c3.04 0 5.58-1 7.44-2.72l-3.62-2.8c-1 .68-2.3 1.08-3.82 1.08-3.12 0-5.76-2.08-6.66-4.96l-3.66 2.84c1.88 3.8 5.76 6.56 10.32 6.56z"
+                  />
+                </svg>
+              )}
+              Entrar com Google
             </button>
           )}
         </div>
