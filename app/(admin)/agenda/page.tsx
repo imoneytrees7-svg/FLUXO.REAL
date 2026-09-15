@@ -4,12 +4,12 @@ import { AppShell } from '@/components/layout/app-shell';
 import { useAdminDashboard, type AdminAppointment } from '@/hooks/use-admin-dashboard';
 import { getBookingStore } from '@/lib/booking-store';
 import { Scissors, User, Calendar as CalendarIcon, ChevronLeft, ChevronRight, Plus, Crown, Check, Share2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ListRowSkeleton } from '@/components/ui/skeletons';
 import { notifySuccess, notifyError } from '@/lib/notify';
 import { getShopSettings, subscribeShopSettings } from '@/lib/settings-service';
-import { useEffect, useState } from 'react';
 
 const statusConfig: Record<AdminAppointment['status'], { label: string; className: string }> = {
   agendado: { label: 'Agendado', className: 'bg-blue-50 text-blue-600' },
@@ -190,7 +190,7 @@ export default function AgendaPage() {
                 </span>
                 {apt.status !== 'concluido' && apt.status !== 'cancelado' && (
                   <button
-                    onClick={() => completeAppointment(apt.id)}
+                    onClick={() => void completeAppointment(apt.id)}
                     className="shrink-0 inline-flex items-center gap-1.5 rounded-lg bg-couro-600 px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-couro-700"
                     title="Validar que o pagamento foi recebido no local"
                   >
