@@ -1,0 +1,283 @@
+'use client';
+
+import { supabase } from '@/lib/supabase';
+import type { User, UserRole } from './auth-types';
+import { USE_MOCK_DATA } from './config';
+
+export type PendingOwnerInfo = {
+  id: string;
+  email: string;
+  fullName: string;
+};
+
+export type AuthErrorShape = {
+  message: string;
+  code?: string;
+};
+
+function mapSupabaseError(message: string): string {
+  if (/Invalid login credentials/i.test(message)) return 'E-mail ou senha incorretos.';
+  if (/User already registered/i.test(message)) return 'Já existe uma conta com este e-mail.';
+  if (/Password should be at least/i.test(message)) return 'A senha deve ter pelo menos 6 caracteres.';
+  if (/Email not confirmed/i.test(message)) return 'E-mail ainda não confirmado.';
+  return 'Não foi possível concluir. Tente novamente.';
+}
+
+export function isMockMode(): boolean {
+  return USE_MOCK_DATA;
+}
+
+async function fetchProfile(userId: string): Promise<User | null> {
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('id, email, full_name, role, status, barbershop_id, avatar_url')
+    .eq('id', userId)
+    .maybeSingle();
+  if (error || !data) return null;
+  return {
+    id: data.id,
+    email: data.email,
+    name: data.full_name || data.email.split('@')[0],
+    role: (data.role as UserRole) ?? 'client',
+    status: (data.status as 'pending' | 'active' | 'disabled') ?? 'active',
+    barbershopId: (data.barbershop_id as string | null) ?? undefined,
+    avatarUrl: data.avatar_url ?? undefined,
+  };
+}
+
+export async function getSessionUser(): Promise<User | null> {
+  if (USE_MOCK_DATA) {
+    const { getCurrentUser } = await import('./auth-mock');
+    return getCurrentUser();
+  }
+  const { data } = await supabase.auth.getSession();
+  const userId = data.session?.user?.id;
+  if (!userId) return null;
+  return fetchProfile(userId);
+}
+
+export async function onAuthChange(
+  cb: (user: User | null) => void,
+): Promise<() => void> {
+  if (USE_MOCK_DATA) {
+    const { subscribeMockUser } = await import('./auth-mock');
+    return subscribeMockUser(cb);
+  }
+  const { data } = supabase.auth.onAuthStateChange(async (event) => {
+    // The callback runs synchronously during event processing — async work
+    // must be wrapped to avoid a supabase-js deadlock.
+    void (async () => {
+      if (event === 'SIGNED_OUT') {
+        cb(null);
+        return;
+      }
+      const { data: s } = await supabase.auth.getSession();
+      const userId = s.session?.user?.id;
+      if (!userId) {
+        cb(null);
+        return;
+      }
+      cb(await fetchProfile(userId));
+    })();
+  });
+  return () => data.subscription.unsubscribe();
+}
+
+export async function loginWithEmail(
+  email: string,
+  password: string,
+): Promise<User> {
+  if (USE_MOCK_DATA) {
+    const m = await import('./auth-mock');
+    return m.loginWithEmail(email, password).user;
+  }
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) throw { message: mapSupabaseError(error.message), code: error.code } as AuthErrorShape;
+  const user = await fetchProfile(data.user.id);
+  if (!user) throw { message: 'Conta não encontrada.' } as AuthErrorShape;
+  return user;
+}
+
+export async function signUpWithEmail(
+  email: string,
+  password: string,
+  name: string,
+  role: UserRole,
+): Promise<{ user: User; pending: boolean }> {
+  if (USE_MOCK_DATA) {
+    const m = await import('./auth-mock');
+    return { user: m.signUpWithEmail(email, password, name, role), pending: false };
+  }
+
+  const { data, error } = await supabase.auth.signUp({
+    email,
+    password,
+    options: {
+      data: { full_name: name, requested_role: role },
+      emailRedirectTo:
+        typeof window !== 'undefined' ? `${window.location.origin}/login` : undefined,
+    },
+  });
+
+  if (error) throw { message: mapSupabaseError(error.message), code: error.code } as AuthErrorShape;
+  if (!data.user) throw { message: 'Não foi possível criar a conta.' } as AuthErrorShape;
+
+  // The on_auth_user_created trigger already created the profile row; read it
+  // back to know whether the account starts pending (owner/staff) or active.
+  let user = await fetchProfile(data.user.id);
+  if (!user) {
+    user = {
+      id: data.user.id,
+      email,
+      name,
+      role,
+      status: role === 'client' ? 'active' : 'pending',
+    };
+  }
+  return { user, pending: user.status === 'pending' };
+}
+
+export async function signOutUser(): Promise<void> {
+  if (USE_MOCK_DATA) {
+    const m = await import('./auth-mock');
+    m.signOut();
+    return;
+  }
+  await supabase.auth.signOut();
+}
+
+// ---- Owner onboarding / approvals ----
+
+export async function createBarbershopForOwner(
+  slug: string,
+  name: string,
+): Promise<string> {
+  const { data, error } = await supabase.rpc('create_barbershop_for_owner', {
+    p_slug: slug,
+    p_name: name,
+  });
+  if (error) {
+    const msg = /duplicate/i.test(error.message) || error.code === '23505'
+      ? 'Este endereço (slug) já está em uso. Escolha outro.'
+      : /inválido/i.test(error.message)
+        ? 'Endereço inválido: use letras minúsculas, números e hífen.'
+        : 'Não foi possível criar a barbearia. Tente novamente.';
+    throw { message: msg } as AuthErrorShape;
+  }
+  return data as string;
+}
+
+export type PendingProfile = {
+  id: string;
+  email: string;
+  fullName: string;
+  role: 'owner' | 'staff';
+  createdAt: string;
+};
+
+export async function listPendingProfiles(): Promise<PendingProfile[]> {
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('id, email, full_name, role, created_at')
+    .in('role', ['owner', 'staff'])
+    .eq('status', 'pending')
+    .order('created_at');
+  if (error) return [];
+  // RLS only exposes pending profiles without a shop (or same-shop staff).
+  return (data ?? []).map((p) => ({
+    id: p.id,
+    email: p.email,
+    fullName: p.full_name || p.email.split('@')[0],
+    role: p.role as 'owner' | 'staff',
+    createdAt: p.created_at,
+  }));
+}
+
+export async function approveProfile(profileId: string): Promise<void> {
+  const { error } = await supabase.rpc('approve_shop_owner', { p_profile: profileId });
+  if (error) throw { message: 'Não foi possível aprovar. Tente novamente.' } as AuthErrorShape;
+}
+
+// ---- Staff invites (owner generates a link/code) ----
+
+export type StaffInvite = {
+  code: string;
+  expiresAt: string;
+  createdAt: string;
+};
+
+// In-memory single-use invite handled via staff_members? For now, invites are
+// code-based: the owner shares the code and the staff member types it at
+// signup. Validation happens in redeemStaffInvite.
+export async function generateStaffInvite(): Promise<StaffInvite> {
+  const shop = await getMyShop();
+  if (!shop) {
+    throw { message: 'Crie sua barbearia antes de convidar a equipe.' } as AuthErrorShape;
+  }
+
+  const code = `FR-${Math.random().toString(36).slice(2, 6).toUpperCase()}-${Math.random()
+    .toString(36)
+    .slice(2, 6)
+    .toUpperCase()}`;
+
+  const { error } = await supabase.from('staff_invites').insert({
+    code,
+    barbershop_id: shop.id,
+    expires_at: new Date(Date.now() + 1000 * 60 * 60 * 24 * 7).toISOString(),
+  });
+  if (error) {
+    throw { message: 'Não foi possível gerar o convite. Tente novamente.' } as AuthErrorShape;
+  }
+  return { code, expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24 * 7).toISOString(), createdAt: new Date().toISOString() };
+}
+
+export async function redeemStaffInvite(
+  code: string,
+): Promise<{ barbershopName: string } | null> {
+  // Validating lookup happens via the same atomic claim — a valid code is
+  // consumed immediately upon confirmation in the UI flow.
+  const { data, error } = await supabase.rpc('claim_staff_invite', {
+    p_code: code.trim(),
+  });
+  if (error) return null;
+  return { barbershopName: (data as string) ?? 'Barbearia' };
+}
+
+export async function getMyShop(): Promise<{
+  id: string;
+  slug: string;
+  name: string;
+  logoUrl: string | null;
+  bannerUrl: string | null;
+  primaryColor: string;
+  accentColor: string;
+  address: string | null;
+  city: string | null;
+  phone: string | null;
+  whatsapp: string | null;
+  instagram: string | null;
+} | null> {
+  const { data, error } = await supabase.rpc('get_my_barbershop');
+  if (error || !data || data.length === 0) return null;
+  const s = data[0];
+  return {
+    id: s.id,
+    slug: s.slug,
+    name: s.name,
+    logoUrl: s.logo_url,
+    bannerUrl: s.banner_url,
+    primaryColor: s.primary_color,
+    accentColor: s.accent_color,
+    address: s.address,
+    city: s.city,
+    phone: s.phone,
+    whatsapp: s.whatsapp,
+    instagram: s.instagram,
+  };
+}
+
+export function getRedirectPathForUser(user: User): string {
+  if (user.role === 'client') return `/agendar/barbearia-navalha`;
+  if (user.status === 'pending') return '/aguardando-aprovacao';
+  return '/admin/dashboard';
+}

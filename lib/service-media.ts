@@ -1,0 +1,59 @@
+import { supabase } from '@/lib/supabase';
+import { USE_MOCK_DATA } from '@/lib/config';
+
+const BUCKET = 'service-media';
+const MAX_BYTES = 5 * 1024 * 1024;
+const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+
+export class UploadError extends Error {}
+
+let cachedShopId: string | null = null;
+
+async function resolveShopId(): Promise<string | null> {
+  if (cachedShopId) return cachedShopId;
+  const { data, error } = await supabase.rpc('get_my_barbershop');
+  if (error || !data || data.length === 0) return null;
+  cachedShopId = data[0].id as string;
+  return cachedShopId;
+}
+
+export async function uploadServiceCover(
+  file: File,
+): Promise<string> {
+  if (USE_MOCK_DATA) {
+    throw new UploadError('Upload indisponível no modo demonstração.');
+  }
+  if (!ALLOWED_TYPES.includes(file.type)) {
+    throw new UploadError('Formato não suportado. Envie JPG, PNG ou WebP.');
+  }
+  if (file.size > MAX_BYTES) {
+    throw new UploadError('Imagem muito grande. O limite é 5 MB.');
+  }
+
+  const shopId = await resolveShopId();
+  if (!shopId) {
+    throw new UploadError('Crie sua barbearia antes de enviar imagens.');
+  }
+
+  const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
+  const path = `${shopId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+
+  const { error } = await supabase.storage.from(BUCKET).upload(path, file, {
+    cacheControl: '3600',
+    upsert: false,
+    contentType: file.type,
+  });
+  if (error) {
+    throw new UploadError('Falha no envio. Verifique a conexão e tente novamente.');
+  }
+
+  const { data } = supabase.storage.from(BUCKET).getPublicUrl(path);
+  return data.publicUrl;
+}
+
+export async function deleteServiceCover(url: string): Promise<void> {
+  if (!url.includes(BUCKET)) return;
+  const path = url.split(`${BUCKET}/`)[1];
+  if (!path) return;
+  await supabase.storage.from(BUCKET).remove([path]);
+}

@@ -1,0 +1,339 @@
+'use client';
+
+import { useState, FormEvent } from 'react';
+import { useRouter } from 'next/navigation';
+import { Mail, Lock, Eye, EyeOff, Loader2, User as UserIcon, Scissors, Ticket } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { loginWithEmail, signUpWithEmail, isMockMode } from '@/lib/auth-service';
+import { USE_MOCK_DATA } from '@/lib/config';
+import type { UserRole } from '@/lib/auth-types';
+
+type Tab = 'signin' | 'signup';
+type AccountType = 'owner' | 'client';
+
+export function UnifiedLogin({
+  redirectTo,
+  presetAccountType,
+}: {
+  redirectTo?: string | null;
+  presetAccountType?: AccountType;
+}) {
+  const router = useRouter();
+  const [tab, setTab] = useState<Tab>('signin');
+  const [accountType, setAccountType] = useState<AccountType>(presetAccountType ?? 'client');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [name, setName] = useState('');
+  const [inviteCode, setInviteCode] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [info, setInfo] = useState('');
+
+  const handleGoogle = () => {
+    setError('Login com Google não disponível nesta versão. Use e-mail e senha.');
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setInfo('');
+    setLoading(true);
+
+    try {
+      if (tab === 'signin') {
+        const user = await loginWithEmail(email, password);
+        const pending = user.status === 'pending' && user.role !== 'client';
+        if (pending) {
+          router.replace('/aguardando-aprovacao');
+        } else if (user.role === 'client') {
+          router.replace(redirectTo || '/agendar/barbearia-navalha');
+        } else if (!user.barbershopId) {
+          router.replace('/criar-barbearia');
+        } else {
+          router.replace('/admin/dashboard');
+        }
+        router.refresh();
+      } else {
+        const role: UserRole = accountType;
+        const { user, pending } = await signUpWithEmail(
+          email,
+          password,
+          name || email.split('@')[0],
+          role,
+        );
+
+        // Staff invite: redeem immediately when provided.
+        if (role === 'owner' && inviteCode.trim()) {
+          const { redeemStaffInvite } = await import('@/lib/auth-service');
+          const redeemed = await redeemStaffInvite(inviteCode);
+          if (redeemed) {
+            router.replace('/admin/dashboard');
+            router.refresh();
+            return;
+          }
+          setInfo('Convite não válido — sua conta segue como pendente de aprovação.');
+        }
+
+        if (pending) {
+          router.replace('/aguardando-aprovacao');
+        } else if (user.role === 'client') {
+          router.replace(redirectTo || '/agendar/barbearia-navalha');
+        } else {
+          router.replace('/criar-barbearia');
+        }
+        router.refresh();
+      }
+    } catch (err) {
+      const shape = err as { message?: string };
+      setError(shape?.message || 'Ocorreu um erro. Tente novamente.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="relative min-h-screen flex items-center justify-center bg-chumbo-900 px-4 py-12">
+      <div className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div className="absolute -top-40 -right-40 h-96 w-96 rounded-full bg-couro-600/10 blur-3xl" />
+        <div className="absolute -bottom-40 -left-40 h-96 w-96 rounded-full bg-couro-600/5 blur-3xl" />
+      </div>
+
+      <div className="relative w-full max-w-md">
+        <div className="rounded-2xl border border-chumbo-700 bg-chumbo-800 p-8 shadow-card animate-fade-in-up">
+          <div className="mb-6 flex flex-col items-center text-center">
+            <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-couro-600 shadow-lg">
+              <Scissors className="h-7 w-7 text-white" strokeWidth={2} />
+            </div>
+            <h1 className="font-display text-2xl font-800 text-white tracking-tight">
+              Fluxo Real
+            </h1>
+            <p className="mt-1 text-sm text-zinc-400">
+              Gestão inteligente para barbearias
+            </p>
+          </div>
+
+          <div className="mb-6 flex rounded-lg border border-chumbo-700 bg-chumbo-900 p-1">
+            <button
+              type="button"
+              onClick={() => { setTab('signin'); setError(''); setInfo(''); }}
+              className={cn(
+                'flex-1 rounded-md py-2 text-sm font-semibold transition-colors',
+                tab === 'signin'
+                  ? 'bg-couro-600 text-white'
+                  : 'text-zinc-400 hover:text-zinc-200',
+              )}
+            >
+              Entrar
+            </button>
+            <button
+              type="button"
+              onClick={() => { setTab('signup'); setError(''); setInfo(''); }}
+              className={cn(
+                'flex-1 rounded-md py-2 text-sm font-semibold transition-colors',
+                tab === 'signup'
+                  ? 'bg-couro-600 text-white'
+                  : 'text-zinc-400 hover:text-zinc-200',
+              )}
+            >
+              Criar Conta
+            </button>
+          </div>
+
+          {tab === 'signup' && (
+            <div className="mb-4">
+              <label className="mb-1.5 block text-sm font-medium text-zinc-300">
+                Tipo de conta
+              </label>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setAccountType('client')}
+                  className={cn(
+                    'flex flex-1 items-center justify-center gap-2 rounded-lg border py-2.5 text-sm font-medium transition-colors',
+                    accountType === 'client'
+                      ? 'border-couro-500 bg-couro-600/15 text-couro-300'
+                      : 'border-chumbo-700 bg-chumbo-900 text-zinc-400 hover:text-zinc-200',
+                  )}
+                >
+                  <UserIcon className="h-4 w-4" />
+                  Cliente
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAccountType('owner')}
+                  className={cn(
+                    'flex flex-1 items-center justify-center gap-2 rounded-lg border py-2.5 text-sm font-medium transition-colors',
+                    accountType === 'owner'
+                      ? 'border-couro-500 bg-couro-600/15 text-couro-300'
+                      : 'border-chumbo-700 bg-chumbo-900 text-zinc-400 hover:text-zinc-200',
+                  )}
+                >
+                  <Scissors className="h-4 w-4" />
+                  Barbeiro / Admin
+                </button>
+              </div>
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {tab === 'signup' && (
+              <>
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-zinc-300">
+                    Nome
+                  </label>
+                  <div className="relative">
+                    <UserIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+                    <input
+                      type="text"
+                      required
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="Seu nome"
+                      className="w-full rounded-lg border border-chumbo-700 bg-chumbo-900 py-2.5 pl-10 pr-3 text-sm text-zinc-100 placeholder:text-zinc-600 outline-none transition-colors focus:border-couro-500 focus:ring-1 focus:ring-couro-500"
+                    />
+                  </div>
+                </div>
+
+                {accountType === 'owner' && (
+                  <div>
+                    <label className="mb-1.5 block text-sm font-medium text-zinc-300">
+                      Código de convite da equipe <span className="text-zinc-500">(opcional)</span>
+                    </label>
+                    <div className="relative">
+                      <Ticket className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+                      <input
+                        type="text"
+                        value={inviteCode}
+                        onChange={(e) => setInviteCode(e.target.value)}
+                        placeholder="FR-XXXX-XXXX"
+                        className="w-full rounded-lg border border-chumbo-700 bg-chumbo-900 py-2.5 pl-10 pr-3 text-sm uppercase text-zinc-100 placeholder:text-zinc-600 outline-none transition-colors focus:border-couro-500 focus:ring-1 focus:ring-couro-500"
+                      />
+                    </div>
+                    <p className="mt-1 text-[11px] text-zinc-500">
+                      Com um convite válido você entra direto na equipe da barbearia.
+                    </p>
+                  </div>
+                )}
+              </>
+            )}
+
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-zinc-300">
+                E-mail
+              </label>
+              <div className="relative">
+                <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="voce@barbearia.com"
+                  className="w-full rounded-lg border border-chumbo-700 bg-chumbo-900 py-2.5 pl-10 pr-3 text-sm text-zinc-100 placeholder:text-zinc-600 outline-none transition-colors focus:border-couro-500 focus:ring-1 focus:ring-couro-500"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-zinc-300">
+                Senha
+              </label>
+              <div className="relative">
+                <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  minLength={6}
+                  className="w-full rounded-lg border border-chumbo-700 bg-chumbo-900 py-2.5 pl-10 pr-10 text-sm text-zinc-100 placeholder:text-zinc-600 outline-none transition-colors focus:border-couro-500 focus:ring-1 focus:ring-couro-500"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 transition-colors hover:text-zinc-300"
+                  aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+            </div>
+
+            {error && (
+              <p className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-medium text-red-400">
+                {error}
+              </p>
+            )}
+            {info && (
+              <p className="rounded-lg border border-couro-500/30 bg-couro-600/10 px-3 py-2 text-xs font-medium text-couro-300">
+                {info}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="flex w-full items-center justify-center gap-2 rounded-lg bg-couro-600 py-3 text-sm font-semibold text-white transition-colors hover:bg-couro-700 disabled:opacity-70"
+            >
+              {loading ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Aguarde...
+                </>
+              ) : tab === 'signin' ? (
+                'Entrar'
+              ) : (
+                'Criar Conta'
+              )}
+            </button>
+          </form>
+
+          {!isMockMode() && (
+            <button
+              type="button"
+              onClick={handleGoogle}
+              className="mt-4 w-full rounded-lg border border-chumbo-700/60 py-2.5 text-xs font-medium text-zinc-500 transition-colors hover:text-zinc-300"
+            >
+              Entrar com Google (em breve)
+            </button>
+          )}
+        </div>
+
+        <p className="mt-6 text-center text-xs text-zinc-500">
+          {tab === 'signin' ? (
+            <>
+              Ainda não tem conta?{' '}
+              <button
+                onClick={() => { setTab('signup'); setError(''); }}
+                className="font-medium text-couro-300 transition-colors hover:text-couro-500"
+              >
+                Criar agora
+              </button>
+            </>
+          ) : (
+            <>
+              Já tem conta?{' '}
+              <button
+                onClick={() => { setTab('signin'); setError(''); }}
+                className="font-medium text-couro-300 transition-colors hover:text-couro-500"
+              >
+                Fazer login
+              </button>
+            </>
+          )}
+        </p>
+
+        {USE_MOCK_DATA && (
+          <div className="mt-4 rounded-lg border border-chumbo-700 bg-chumbo-800/60 px-4 py-3 text-center text-[11px] leading-relaxed text-zinc-500">
+            <p className="font-semibold uppercase tracking-wide text-zinc-400">Modo demonstração</p>
+            <p className="mt-1">Administrador: admin@barbearia.com | Senha: admin123</p>
+            <p>Cliente: cliente@barbearia.com | Senha: cliente123</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

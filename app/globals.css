@@ -1,0 +1,64 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Fluxo Real — dark-first palette (chumbo/couro). The shadcn HSL tokens
+       below drive the ui/* primitives; semantic colors map to the palette. */
+    --background: 20 14.3% 9%; /* chumbo-900 #1C1917 */
+    --foreground: 0 0% 98%; /* near-white */
+    --card: 0 0% 100%; /* white cards floating on chumbo */
+    --card-foreground: 20 14.3% 9%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 20 14.3% 9%;
+    --primary: 38 92% 50%; /* amber-500 #F59E0B */
+    --primary-foreground: 20 14.3% 9%;
+    --secondary: 20 14.3% 14%; /* chumbo-800 */
+    --secondary-foreground: 0 0% 98%;
+    --muted: 20 14.3% 16%;
+    --muted-foreground: 30 10% 55%;
+    --accent: 48 96% 89%; /* amber-300 #FCD34D */
+    --accent-foreground: 20 14.3% 9%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 20 10% 27%; /* chumbo-700 */
+    --input: 20 10% 27%;
+    --ring: 38 92% 50%; /* amber-500 */
+    --chart-1: 48 96% 89%; /* amber-300 */
+    --chart-2: 38 92% 50%; /* amber-500 */
+    --chart-3: 32 95% 44%; /* amber-600 */
+    --chart-4: 28 80% 52%; /* amber-400 */
+    --chart-5: 26 90% 37%; /* amber-700 */
+    --radius: 0.75rem;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: 'cv11', 'ss03';
+  }
+}
+
+@layer utilities {
+  /* Tabular figures for financial values in dashboard cards/tables */
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+  /* Custom thin scrollbar for dark surfaces */
+  .scrollbar-chumbo::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  .scrollbar-chumbo::-webkit-scrollbar-thumb {
+    background-color: hsl(20 10% 27%);
+    border-radius: 9999px;
+  }
+  .scrollbar-chumbo::-webkit-scrollbar-track {
+    background-color: transparent;
+  }
+}

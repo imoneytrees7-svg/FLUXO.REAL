@@ -1,0 +1,161 @@
+'use client';
+
+import { useState } from 'react';
+import { AppShell } from '@/components/layout/app-shell';
+import { useAdminDashboard, type AdminAppointment } from '@/hooks/use-admin-dashboard';
+import { getBookingStore } from '@/lib/booking-store';
+import { Scissors, User, Calendar as CalendarIcon, ChevronLeft, ChevronRight, Plus, Crown, Check } from 'lucide-react';
+import { cn } from '@/lib/utils';
+
+const statusConfig: Record<AdminAppointment['status'], { label: string; className: string }> = {
+  agendado: { label: 'Agendado', className: 'bg-blue-50 text-blue-600' },
+  confirmado: { label: 'Confirmado', className: 'bg-couro-600/10 text-couro-700' },
+  concluido: { label: 'Concluído', className: 'bg-emerald-50 text-emerald-600' },
+  cancelado: { label: 'Cancelado', className: 'bg-red-50 text-red-600' },
+};
+
+const barberNames = ['Todos', 'Rafael', 'Diego', 'Marcos'];
+
+export default function AgendaPage() {
+  const { appointments } = useAdminDashboard();
+  const [filter, setFilter] = useState('Todos');
+
+  const completeAppointment = async (id: string) => {
+    try {
+      await getBookingStore().updateStatus(id, 'concluido');
+    } catch {
+      // local state stays consistent; realtime recovers the rest
+    }
+  };
+
+  const filtered = appointments.filter(
+    (a) => filter === 'Todos' || a.professional === filter,
+  );
+
+  const sorted = [...filtered].sort((a, b) => a.time.localeCompare(b.time));
+  const confirmedCount = sorted.filter((a) => a.status === 'confirmado').length;
+
+  return (
+    <AppShell>
+      <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2 text-sm text-zinc-400 mb-1">
+            <CalendarIcon className="h-4 w-4" strokeWidth={1.75} />
+            <span>Tempo real — sincronizado</span>
+          </div>
+          <h1 className="font-display text-3xl font-800 text-white tracking-tight">
+            Agenda
+          </h1>
+          <p className="mt-1 text-sm text-zinc-400">
+            Motor de agendamentos e horários do dia.
+          </p>
+        </div>
+        <button className="inline-flex items-center gap-1.5 rounded-lg bg-couro-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-couro-700 shrink-0">
+          <Plus className="h-4 w-4" strokeWidth={2} />
+          Novo Agendamento
+        </button>
+      </div>
+
+      <div className="mb-5 flex items-center justify-between rounded-xl border border-chumbo-700 bg-chumbo-800 px-4 py-3">
+        <button className="flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 hover:bg-chumbo-700 hover:text-white transition-colors">
+          <ChevronLeft className="h-5 w-5" />
+        </button>
+        <div className="text-center">
+          <p className="font-display text-lg font-700 text-white">Hoje</p>
+          <p className="text-xs text-zinc-500">
+            {sorted.length} agendamentos • {confirmedCount} confirmados
+          </p>
+        </div>
+        <button className="flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 hover:bg-chumbo-700 hover:text-white transition-colors">
+          <ChevronRight className="h-5 w-5" />
+        </button>
+      </div>
+
+      <div className="mb-5 flex items-center gap-2 overflow-x-auto scrollbar-chumbo pb-1">
+        {barberNames.map((b) => (
+          <button
+            key={b}
+            onClick={() => setFilter(b)}
+            className={cn(
+              'shrink-0 rounded-lg px-4 py-2 text-sm font-medium transition-colors',
+              filter === b
+                ? 'bg-couro-600 text-white'
+                : 'border border-chumbo-700 bg-chumbo-800 text-zinc-400 hover:text-zinc-200'
+            )}
+          >
+            {b}
+          </button>
+        ))}
+      </div>
+
+      <div className="rounded-2xl bg-white p-4 sm:p-6 shadow-card animate-fade-in-up">
+        <div className="space-y-1">
+          {sorted.length === 0 && (
+            <p className="py-8 text-center text-sm text-zinc-400">
+              Nenhum agendamento para este filtro.
+            </p>
+          )}
+          {sorted.map((apt) => {
+            const status = statusConfig[apt.status];
+            return (
+              <div
+                key={apt.id}
+                className="flex items-center gap-3 sm:gap-4 rounded-lg px-3 py-3 transition-colors hover:bg-zinc-50"
+              >
+                <div className="flex flex-col items-center justify-center w-14 shrink-0">
+                  <span className="font-display text-base font-700 text-chumbo-900 tnum">
+                    {apt.time}
+                  </span>
+                </div>
+                <div className="h-10 w-px bg-zinc-200 shrink-0" />
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-chumbo-900 text-couro-300">
+                  <User className="h-5 w-5" strokeWidth={1.75} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-chumbo-900">
+                    {apt.client}
+                    {apt.isVip && (
+                      <span className="ml-1.5 inline-flex items-center gap-0.5 rounded bg-couro-600/10 px-1 py-0.5 text-[9px] font-bold text-couro-700 align-middle">
+                        <Crown className="h-2 w-2" />
+                        VIP
+                      </span>
+                    )}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-zinc-500">
+                    <span className="flex items-center gap-1">
+                      <Scissors className="h-3 w-3" /> {apt.service}
+                    </span>
+                    <span className="hidden sm:flex items-center gap-1">
+                      <User className="h-3 w-3" /> {apt.professional}
+                    </span>
+                  </div>
+                </div>
+                <span className="hidden sm:inline text-sm font-medium text-chumbo-900 tnum shrink-0">
+                  R$ {apt.price}
+                </span>
+                <span
+                  className={cn(
+                    'shrink-0 rounded-md px-2 py-1 text-xs font-medium',
+                    status.className
+                  )}
+                >
+                  {status.label}
+                </span>
+                {apt.status !== 'concluido' && apt.status !== 'cancelado' && (
+                  <button
+                    onClick={() => completeAppointment(apt.id)}
+                    className="shrink-0 inline-flex items-center gap-1.5 rounded-lg bg-couro-600 px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-couro-700"
+                    title="Validar que o pagamento foi recebido no local"
+                  >
+                    <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
+                    Concluir
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </AppShell>
+  );
+}
