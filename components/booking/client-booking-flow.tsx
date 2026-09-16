@@ -45,7 +45,7 @@ type ClientBookingFlowProps = {
   preselectedBarber: BookingBarber | null;
   visibleBarbers: BookingBarber[];
   lockedBarbers: BookingBarber[];
-  onLogout: () => void;
+  onLogout?: () => void;
 };
 
 // Inline style hooking the shop's primary color into the CSS variables consumed
@@ -272,12 +272,14 @@ export function ClientBookingFlow({
               </div>
             </div>
           </div>
-          <button
-            onClick={onLogout}
-            className="mt-6 w-full rounded-xl brand-surface py-3.5 text-sm font-bold transition-colors"
-          >
-            Voltar ao início
-          </button>
+          {onLogout && (
+            <button
+              onClick={onLogout}
+              className="mt-6 w-full rounded-xl brand-surface py-3.5 text-sm font-bold transition-colors"
+            >
+              Voltar ao início
+            </button>
+          )}
         </div>
       </div>
     );
@@ -311,13 +313,15 @@ export function ClientBookingFlow({
               <span className="text-[11px] text-zinc-500">{shopTagline}</span>
             </div>
           </div>
-          <button
-            onClick={onLogout}
-            className="flex h-9 w-9 items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-chumbo-800 hover:text-white"
-            aria-label="Sair"
-          >
-            <LogOut className="h-5 w-5" strokeWidth={1.75} />
-          </button>
+          {onLogout && (
+            <button
+              onClick={onLogout}
+              className="flex h-9 w-9 items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-chumbo-800 hover:text-white"
+              aria-label="Sair"
+            >
+              <LogOut className="h-5 w-5" strokeWidth={1.75} />
+            </button>
+          )}
         </div>
       </header>
 

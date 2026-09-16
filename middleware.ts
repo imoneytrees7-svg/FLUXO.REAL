@@ -7,6 +7,8 @@ const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '';
 
 // Routes that require a signed-in backoffice user. The client-side gates keep
 // working as the second layer (they also enforce role/status specifics).
+// NOTE: /agendar (customer booking) is intentionally PUBLIC — clients access
+// it via shared links without any login.
 const PROTECTED_PREFIXES = [
   '/admin',
   '/agenda',
@@ -32,6 +34,9 @@ const PUBLIC_PREFIXES = [
 ];
 
 function isProtected(pathname: string): boolean {
+  // /agendar is the public customer booking route — never protect it,
+  // even though it shares a prefix stem with /agenda.
+  if (pathname === '/agendar' || pathname.startsWith('/agendar/')) return false;
   return PROTECTED_PREFIXES.some(
     (p) => pathname === p || pathname.startsWith(`${p}/`),
   );

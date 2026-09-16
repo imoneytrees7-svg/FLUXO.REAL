@@ -8,13 +8,25 @@ import { bookingBarbers, DEFAULT_WHATSAPP_MESSAGE } from '@/lib/booking-data';
 import { getBarbers, syncBookingBarbers } from '@/lib/barber-service';
 import { getShopSettings } from '@/lib/settings-service';
 
-export const BASE_URL = 'https://fluxoreal.app';
+// Links must point to the production domain the customer's browser sees,
+// not a hardcoded placeholder. On the client we use window.location.origin;
+// on the server (SSR/preview) we fall back to the known production URL.
+export const PRODUCTION_BASE_URL = 'https://fluxoreal.net.br';
+
+function resolveBaseUrl(): string {
+  if (typeof window !== 'undefined') return window.location.origin;
+  return PRODUCTION_BASE_URL;
+}
 
 export const DEFAULT_SHOP_SLUG = 'barbearia-navalha';
 
 export type ShopInfo = { name: string; tagline: string };
 
-// Registered shop (white-label settings) first, demo directory as fallback.
+// Check if a slug is in the local demo directory (not a settings fallback).
+export function isDemoShop(slug: string): boolean {
+  return Boolean(SHOP_DIRECTORY[slug.toLowerCase()]);
+}
+
 export function getShopBySlug(slug: string): ShopInfo {
   const settings = getShopSettings();
   if (slug === settings.slug) {
@@ -75,15 +87,15 @@ export function parseBookingParams(
 }
 
 export function buildVipLink(slug: string, professionalId: string): string {
-  return `${BASE_URL}${buildVipPath(slug, professionalId)}`;
+  return `${resolveBaseUrl()}${buildVipPath(slug, professionalId)}`;
 }
 
 export function buildVipShopLink(slug: string): string {
-  return `${BASE_URL}${buildVipShopPath(slug)}`;
+  return `${resolveBaseUrl()}${buildVipShopPath(slug)}`;
 }
 
 export function buildPublicLink(slug: string): string {
-  return `${BASE_URL}${buildPublicPath(slug)}`;
+  return `${resolveBaseUrl()}${buildPublicPath(slug)}`;
 }
 
 export function buildWhatsAppMessage(

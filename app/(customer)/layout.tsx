@@ -1,7 +1,5 @@
-'use client';
-
-import { ClientGate } from '@/components/auth/client-gate';
-
+// The customer booking area is fully public — anyone with the link can
+// schedule an appointment without signing in. No auth gate here.
 export default function CustomerLayout({
   children,
 }: {
@@ -9,7 +7,7 @@ export default function CustomerLayout({
 }) {
   return (
     <div className="min-h-screen bg-chumbo-950 text-zinc-100 antialiased">
-      <ClientGate>{children}</ClientGate>
+      {children}
     </div>
   );
 }
