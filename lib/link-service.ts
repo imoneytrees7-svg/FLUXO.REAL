@@ -36,6 +36,10 @@ export function buildVipPath(slug: string, professionalId: string): string {
   return `/agendar/${slug}?vip=${professionalId}`;
 }
 
+export function buildVipShopPath(slug: string): string {
+  return `/agendar/${slug}?access=vip`;
+}
+
 export function buildPublicPath(slug: string): string {
   return `/agendar/${slug}`;
 }
@@ -72,6 +76,10 @@ export function parseBookingParams(
 
 export function buildVipLink(slug: string, professionalId: string): string {
   return `${BASE_URL}${buildVipPath(slug, professionalId)}`;
+}
+
+export function buildVipShopLink(slug: string): string {
+  return `${BASE_URL}${buildVipShopPath(slug)}`;
 }
 
 export function buildPublicLink(slug: string): string {

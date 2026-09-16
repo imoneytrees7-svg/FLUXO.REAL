@@ -5,12 +5,13 @@ import { useState, useCallback, useEffect } from 'react';
 import { AppShell } from '@/components/layout/app-shell';
 import { LinkSection } from '@/components/links/link-section';
 import { LinkManagerCard, PublicLinkCard } from '@/components/links/link-manager-card';
+import { VipShopLinkCard } from '@/components/links/vip-shop-link-card';
 import { DEFAULT_WHATSAPP_MESSAGE } from '@/lib/booking-data';
 import { DEFAULT_SHOP_SLUG } from '@/lib/link-service';
 import { getShopSettings, subscribeShopSettings } from '@/lib/settings-service';
 import { setProfessionalLock, renameProfessional } from '@/lib/booking-service';
 import { getBarbers, subscribeBarbers } from '@/lib/barber-service';
-import { Globe, Users, MessageSquare, Info } from 'lucide-react';
+import { Globe, Users, MessageSquare, Info, Crown } from 'lucide-react';
 
 export default function LinksPage() {
   const [whatsappMessage, setWhatsappMessage] = useState(
@@ -101,7 +102,7 @@ export default function LinksPage() {
       </div>
 
       {/* Public link section */}
-      <div className="mb-8">
+      <div className="mb-6">
         <LinkSection
           title="Link Universal (Padrão)"
           description="Link público ativo por padrão — use na bio do Instagram e Google."
@@ -109,6 +110,18 @@ export default function LinksPage() {
           accent
         >
           <PublicLinkCard slug={shopSlug} whatsappMessage={whatsappMessage} />
+        </LinkSection>
+      </div>
+
+      {/* Shop-wide VIP link */}
+      <div className="mb-8">
+        <LinkSection
+          title="Criar link para Clientes VIPs"
+          description="Um único link exclusivo que destrava a agenda inteira da barbearia."
+          icon={Crown}
+          accent
+        >
+          <VipShopLinkCard slug={shopSlug} whatsappMessage={whatsappMessage} />
         </LinkSection>
       </div>
 
