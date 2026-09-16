@@ -124,7 +124,7 @@ export async function saveCommissionSnapshot(params: {
   if (!resolved) return;
   const amount = resolved.amount(params.price);
   await supabase
-    .from('appointments')
+    .from('bookings')
     .update({ commission_pct: resolved.pct, commission_amount: amount })
     .eq('id', params.appointmentId)
     .then(() => undefined, () => undefined);

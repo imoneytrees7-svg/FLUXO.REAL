@@ -7,6 +7,7 @@ import { getTransactions, summarize, filterByPeriod, filterByProfessionalName } 
 import { PERIOD_LABELS, type FinancialPeriod, type FinancialTx } from '@/lib/service-types';
 import { getBarbers, subscribeBarbers } from '@/lib/barber-service';
 import { getSessionUser } from '@/lib/auth-service';
+import { notifySuccess, notifyError } from '@/lib/notify';
 import type { User } from '@/lib/auth-types';
 import {
   Wallet,
@@ -20,14 +21,33 @@ import {
   ChevronDown,
   Users,
   Check,
+  Download,
+  Loader2,
 } from 'lucide-react';
+import {
+  fetchTransactions,
+  fetchAllTransactions,
+  exportTransactionsToCSV,
+  summarize as summarizeTx,
+  type FinancialTransaction,
+} from '@/lib/financial-transactions-service';
+
 import { cn } from '@/lib/utils';
 
 const PERIODS: FinancialPeriod[] = ['today', '7d', '14d', '28d', '90d', 'month'];
 
+const PERIOD_DAYS: Record<FinancialPeriod, number> = {
+  today: 0,
+  '7d': 7,
+  '14d': 14,
+  '28d': 28,
+  '90d': 90,
+  month: 30,
+};
+
 export default function FinanceiroPage() {
   const [version, setVersion] = useState(0);
-  const [period, setPeriod] = useState<FinancialPeriod>('today');
+  const [period, setPeriod] = useState<FinancialPeriod>('90d');
   const [professional, setProfessional] = useState<string | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [barbers, setBarbers] = useState(() => [...getBarbers()]);
@@ -79,6 +99,26 @@ export default function FinanceiroPage() {
 
   const summary = useMemo(() => summarize(txs), [txs]);
 
+  const [dbTxs, setDbTxs] = useState<FinancialTransaction[]>([]);
+  const [exporting, setExporting] = useState(false);
+
+  // Load persisted financial transactions (default 90-day window).
+  useEffect(() => {
+    void fetchTransactions(PERIOD_DAYS[period] || 90).then((txs) => setDbTxs(txs));
+  }, [period, version]);
+
+  const handleExportCSV = async () => {
+    setExporting(true);
+    const allTxsData = await fetchAllTransactions();
+    setExporting(false);
+    if (allTxsData.length === 0) {
+      notifyError('Sem dados', 'Não há transações para exportar.');
+      return;
+    }
+    exportTransactionsToCSV(allTxsData);
+    notifySuccess('Relatório gerado', `${allTxsData.length} transações exportadas.`);
+  };
+
   const handleComplete = async (id: string) => {
     try {
       await getBookingStore().updateStatus(id, 'concluido');
@@ -98,19 +138,31 @@ export default function FinanceiroPage() {
   return (
     <AppShell>
       {/* Header */}
-      <div className="mb-6">
-        <div className="mb-1 flex items-center gap-2 text-sm text-zinc-400">
-          <Wallet className="h-4 w-4" strokeWidth={1.75} />
-          <span>{isStaff ? 'Minhas Comissões' : 'Extrato & Comissões'}</span>
+      <div className="mb-6 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+        <div>
+          <div className="mb-1 flex items-center gap-2 text-sm text-zinc-400">
+            <Wallet className="h-4 w-4" strokeWidth={1.75} />
+            <span>{isStaff ? 'Minhas Comissões' : 'Extrato & Comissões'}</span>
+          </div>
+          <h1 className="font-display text-3xl font-800 text-white tracking-tight">
+            {isStaff ? 'Financeiro — Colaborador' : 'Financeiro'}
+          </h1>
+          <p className="mt-1 text-sm text-zinc-400 max-w-md">
+            {isStaff
+              ? 'Seus atendimentos e o valor acumulado das suas comissões por período.'
+              : 'Faturamento, comissões a pagar dos profissionais e lucro líquido da barbearia, atualizado em tempo real.'}
+          </p>
         </div>
-        <h1 className="font-display text-3xl font-800 text-white tracking-tight">
-          {isStaff ? 'Financeiro — Colaborador' : 'Financeiro'}
-        </h1>
-        <p className="mt-1 text-sm text-zinc-400 max-w-md">
-          {isStaff
-            ? 'Seus atendimentos e o valor acumulado das suas comissões por período.'
-            : 'Faturamento, comissões a pagar dos profissionais e lucro líquido da barbearia, atualizado em tempo real.'}
-        </p>
+        {!isStaff && (
+          <button
+            onClick={() => void handleExportCSV()}
+            disabled={exporting}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-chumbo-700 bg-chumbo-900 px-4 py-2.5 text-sm font-semibold text-zinc-200 transition-colors hover:border-couro-500 hover:text-white disabled:opacity-60 shrink-0"
+          >
+            {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" strokeWidth={1.75} />}
+            Gerar Relatório (.CSV)
+          </button>
+        )}
       </div>
 
       {/* Filters */}

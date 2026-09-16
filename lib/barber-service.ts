@@ -136,7 +136,10 @@ function toRow(barber: Barber) {
 }
 
 function isLocalId(id: string): boolean {
-  return /^(rafael|diego|marcos|barber-|blk-)/.test(id);
+  // UUIDs (36 chars, hyphen-separated) are already persisted to the database.
+  // Any other format (rafael, diego, marcos, barber-xxx, prof-xxx, blk-xxx)
+  // is a local/temporary id that has not been saved to Supabase yet.
+  return !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
 }
 
 async function persistOne(barber: Barber): Promise<void> {
@@ -173,7 +176,7 @@ export function upsertBarber(input: Omit<Barber, 'initials'> & { initials?: stri
 
   const created: Barber = {
     ...input,
-    id: input.id && !isLocalId(input.id) ? input.id : `barber-${Date.now().toString(36)}`,
+    id: input.id && !isLocalId(input.id) ? input.id : `prof-${Date.now().toString(36)}`,
     initials,
   };
   list.push(created);

@@ -4,12 +4,13 @@ import { AppShell } from '@/components/layout/app-shell';
 import { useAdminDashboard, type AdminAppointment } from '@/hooks/use-admin-dashboard';
 import { getBookingStore } from '@/lib/booking-store';
 import { Scissors, User, Calendar as CalendarIcon, ChevronLeft, ChevronRight, Plus, Crown, Check, Share2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ListRowSkeleton } from '@/components/ui/skeletons';
 import { notifySuccess, notifyError } from '@/lib/notify';
 import { getShopSettings, subscribeShopSettings } from '@/lib/settings-service';
+import { getBarbers, subscribeBarbers } from '@/lib/barber-service';
 
 const statusConfig: Record<AdminAppointment['status'], { label: string; className: string }> = {
   agendado: { label: 'Agendado', className: 'bg-blue-50 text-blue-600' },
@@ -18,15 +19,22 @@ const statusConfig: Record<AdminAppointment['status'], { label: string; classNam
   cancelado: { label: 'Cancelado', className: 'bg-red-50 text-red-600' },
 };
 
-const barberNames = ['Todos', 'Rafael', 'Diego', 'Marcos'];
-
 export default function AgendaPage() {
   const { appointments, loading } = useAdminDashboard();
   const [filter, setFilter] = useState('Todos');
   const [copied, setCopied] = useState(false);
   const [slug, setSlug] = useState(getShopSettings().slug);
+  const [barberVersion, setBarberVersion] = useState(0);
 
   useEffect(() => subscribeShopSettings(() => setSlug(getShopSettings().slug)), []);
+  useEffect(() => subscribeBarbers(() => setBarberVersion((v) => v + 1)), []);
+
+  void barberVersion;
+  const barberFilters = useMemo(() => {
+    const active = getBarbers().filter((b) => b.active);
+    const names = active.map((b) => b.name.split(' ')[0]);
+    return ['Todos', ...names];
+  }, [barberVersion]);
 
   const copyPublicLink = async () => {
     const url = typeof window === 'undefined'
@@ -100,7 +108,7 @@ export default function AgendaPage() {
       </div>
 
       <div className="mb-5 flex items-center gap-2 overflow-x-auto scrollbar-chumbo pb-1">
-        {barberNames.map((b) => (
+        {barberFilters.map((b) => (
           <button
             key={b}
             onClick={() => setFilter(b)}

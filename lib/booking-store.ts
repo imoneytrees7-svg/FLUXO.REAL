@@ -2,6 +2,7 @@ import { supabase } from '@/lib/supabase';
 import { USE_MOCK_DATA } from '@/lib/config';
 import type { BookingConfirmation } from './booking-types';
 import { getServiceById } from './service-store';
+import { syncBookingToGoogle, cancelGoogleEvent, fetchCalendarConnection } from './google-calendar-service';
 
 export type AdminAppointment = {
   id: string;
@@ -214,6 +215,10 @@ class BookingStore {
       const saved = mapBookingRow(data);
       this.appointments = this.appointments.map((a) => (a.id === optimistic.id ? saved : a));
       this.notify();
+
+      // Outbound Google Calendar sync: create a shadow event if connected.
+      this.syncBookingOutbound(saved).catch(() => undefined);
+
       return saved;
     } catch {
       this.appointments = this.appointments.filter((a) => a.id !== optimistic.id);
@@ -239,6 +244,14 @@ class BookingStore {
       this.appointments = before;
       this.notify();
       throw new Error('Não foi possível atualizar o status.');
+    }
+
+    // Outbound Google Calendar sync: remove the shadow event on cancellation.
+    if (status === 'cancelado') {
+      const appt = this.appointments.find((a) => a.id === id);
+      if (appt?.googleEventId) {
+        cancelGoogleEvent(appt.googleEventId).catch(() => undefined);
+      }
     }
   }
 
@@ -273,6 +286,33 @@ class BookingStore {
     // Financial snapshot and calendar connection now live on barbershops /
     // derived data; nothing to refresh from app_settings anymore.
     this.notify();
+  }
+
+  private async syncBookingOutbound(appt: AdminAppointment): Promise<void> {
+    const cal = await fetchCalendarConnection();
+    if (!cal.connected) return;
+
+    const eventId = await syncBookingToGoogle({
+      professionalId: appt.professionalId || 'unknown',
+      clientName: appt.client,
+      clientPhone: appt.phone,
+      serviceTitle: appt.service,
+      dateIso: appt.dateIso,
+      time: appt.time,
+    });
+
+    if (eventId && !appt.id.startsWith('temp-')) {
+      // Store the event ID on the booking row for future updates/cancellation.
+      await supabase
+        .from('bookings')
+        .update({ google_event_id: eventId })
+        .eq('id', appt.id);
+
+      this.appointments = this.appointments.map((a) =>
+        a.id === appt.id ? { ...a, googleEventId: eventId } : a,
+      );
+      this.notify();
+    }
   }
 }
 
