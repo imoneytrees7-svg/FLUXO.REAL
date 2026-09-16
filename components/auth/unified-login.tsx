@@ -33,6 +33,16 @@ export function UnifiedLogin({
   const [googleLoading, setGoogleLoading] = useState(false);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('error') === 'oauth') {
+      setError(
+        'Não foi possível concluir o login com o Google. A sessão pode ter expirado — tente novamente.',
+      );
+      window.history.replaceState(null, '', window.location.pathname);
+    }
+  }, []);
+
+  useEffect(() => {
     void getSessionUser().then((user) => {
       console.log('[login] Sessão detectada no /login:', user ? { role: user.role, status: user.status, barbershopId: user.barbershopId } : null);
       if (!user) return;
