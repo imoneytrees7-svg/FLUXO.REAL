@@ -36,9 +36,20 @@ export function UnifiedLogin({
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('error') === 'oauth') {
-      setError(
-        'Não foi possível concluir o login com o Google. A sessão pode ter expirado — tente novamente.',
-      );
+      const reason = params.get('reason');
+      const messages: Record<string, string> = {
+        no_code:
+          'O Google não devolveu o código de autorização. Confira se a URL de retorno do Google Cloud aponta para o callback do Supabase.',
+        env_missing:
+          'Configuração ausente no servidor (variáveis do Supabase). Confirme as variáveis NEXT_PUBLIC_* na Vercel para o ambiente Production e faça o redeploy.',
+        exchange_failed:
+          'O código de login do Google expirou ou já foi usado. Clique em entrar com Google novamente — se persistir, confira as URLs de redirecionamento no Supabase.',
+        no_user:
+          'A sessão foi criada, mas não foi possível ler o usuário. Tente novamente em instantes.',
+        unexpected:
+          'Erro inesperado no retorno do login com Google. Veja os registros do servidor para o detalhe técnico.',
+      };
+      setError(messages[reason ?? ''] ?? 'Não foi possível concluir o login com o Google. Tente novamente.');
       window.history.replaceState(null, '', window.location.pathname);
     }
   }, []);
