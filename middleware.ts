@@ -5,7 +5,42 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? '';
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '';
 
-function createMiddlewareClient(request: NextRequest, response: NextResponse): SupabaseClient | null {
+// Routes that require a signed-in backoffice user. The client-side gates keep
+// working as the second layer (they also enforce role/status specifics).
+const PROTECTED_PREFIXES = [
+  '/admin',
+  '/agenda',
+  '/clientes',
+  '/profissionais',
+  '/servicos',
+  '/financeiro',
+  '/links',
+  '/marketing',
+  '/plano',
+  '/configuracoes',
+  '/fila-de-espera',
+  '/criar-barbearia',
+  '/aguardando-aprovacao',
+];
+
+const PUBLIC_PREFIXES = [
+  '/login',
+  '/entrar',
+  '/agendar',
+  '/auth',
+  '/',
+];
+
+function isProtected(pathname: string): boolean {
+  return PROTECTED_PREFIXES.some(
+    (p) => pathname === p || pathname.startsWith(`${p}/`),
+  );
+}
+
+function createMiddlewareClient(
+  request: NextRequest,
+  response: NextResponse,
+): SupabaseClient | null {
   if (!supabaseUrl || !supabaseAnonKey) return null;
   try {
     return createServerClient(supabaseUrl, supabaseAnonKey, {
@@ -26,26 +61,35 @@ function createMiddlewareClient(request: NextRequest, response: NextResponse): S
   }
 }
 
-// Refreshes the Supabase auth cookies on every request so server components
-// and the browser agree on the session. Never throws: any failure degrades to
-// letting the request through untouched (the client-side gates handle auth UX).
+// Refreshes the Supabase auth cookies on every request and bounces signed-out
+// users away from protected routes — server-side, before any page renders.
+// Never throws: any failure degrades to letting the request through untouched.
 export async function middleware(request: NextRequest) {
-  const response = NextResponse.next({ request });
+  const { pathname } = request.nextUrl;
+
+  let response = NextResponse.next({ request });
 
   try {
     const supabase = createMiddlewareClient(request, response);
     if (!supabase) return response;
 
-    // Only refresh the session when the auth cookies are present — this avoids
-    // an outbound network call (and its failure modes) on every public page.
     const hasAuthCookies = request.cookies.getAll().some((c) =>
       c.name.startsWith('sb-') && (c.name.endsWith('-auth-token') || c.name.endsWith('-auth-token.0')),
     );
+
+    let user = null;
     if (hasAuthCookies) {
-      const { error } = await supabase.auth.getUser();
+      const { data, error } = await supabase.auth.getUser();
       if (error) {
         console.warn('[middleware] Sessão inválida ou expirada:', error.message);
       }
+      user = data?.user ?? null;
+    }
+
+    if (isProtected(pathname) && !user) {
+      const loginUrl = new URL('/login', request.url);
+      loginUrl.searchParams.set('redirect', pathname);
+      return NextResponse.redirect(loginUrl);
     }
   } catch (err) {
     console.error('[middleware] Falha inesperada — seguindo sem verificação:', err);

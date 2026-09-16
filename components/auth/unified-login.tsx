@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Mail, Lock, Eye, EyeOff, Loader2, User as UserIcon, Scissors, Ticket } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { loginWithEmail, signUpWithEmail, loginWithGoogle, getSessionUser, isMockMode } from '@/lib/auth-service';
+import { resolvePostLoginPath } from '@/lib/post-login-routing';
 import { USE_MOCK_DATA } from '@/lib/config';
 import type { UserRole } from '@/lib/auth-types';
 
@@ -46,19 +47,7 @@ export function UnifiedLogin({
     void getSessionUser().then((user) => {
       console.log('[login] Sessão detectada no /login:', user ? { role: user.role, status: user.status, barbershopId: user.barbershopId } : null);
       if (!user) return;
-      if (user.role === 'client') {
-        console.log('[login] Redirecionando cliente para a agenda.');
-        router.replace(redirectTo || '/agendar/barbearia-navalha');
-      } else if (user.status === 'pending') {
-        console.log('[login] Redirecionando para aguardando aprovação.');
-        router.replace('/aguardando-aprovacao');
-      } else if (!user.barbershopId) {
-        console.log('[login] owner/staff sem barbearia — redirecionando para criar-barbearia.');
-        router.replace('/criar-barbearia');
-      } else {
-        console.log('[login] Redirecionando para /admin/dashboard.');
-        router.replace('/admin/dashboard');
-      }
+      router.replace(resolvePostLoginPath(user, redirectTo));
       router.refresh();
     });
   }, [router, redirectTo]);
@@ -85,16 +74,7 @@ export function UnifiedLogin({
     try {
       if (tab === 'signin') {
         const user = await loginWithEmail(email, password);
-        const pending = user.status === 'pending' && user.role !== 'client';
-        if (pending) {
-          router.replace('/aguardando-aprovacao');
-        } else if (user.role === 'client') {
-          router.replace(redirectTo || '/agendar/barbearia-navalha');
-        } else if (!user.barbershopId) {
-          router.replace('/criar-barbearia');
-        } else {
-          router.replace('/admin/dashboard');
-        }
+        router.replace(resolvePostLoginPath(user, redirectTo));
         router.refresh();
       } else {
         const role: UserRole = accountType;
@@ -119,10 +99,8 @@ export function UnifiedLogin({
 
         if (pending) {
           router.replace('/aguardando-aprovacao');
-        } else if (user.role === 'client') {
-          router.replace(redirectTo || '/agendar/barbearia-navalha');
         } else {
-          router.replace('/criar-barbearia');
+          router.replace(resolvePostLoginPath(user, redirectTo));
         }
         router.refresh();
       }
