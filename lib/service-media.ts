@@ -17,8 +17,9 @@ async function resolveShopId(): Promise<string | null> {
   return cachedShopId;
 }
 
-export async function uploadServiceCover(
+async function uploadFile(
   file: File,
+  folder: string,
 ): Promise<string> {
   if (USE_MOCK_DATA) {
     throw new UploadError('Upload indisponível no modo demonstração.');
@@ -36,7 +37,7 @@ export async function uploadServiceCover(
   }
 
   const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
-  const path = `${shopId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  const path = `${shopId}/${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
 
   const { error } = await supabase.storage.from(BUCKET).upload(path, file, {
     cacheControl: '3600',
@@ -51,9 +52,21 @@ export async function uploadServiceCover(
   return data.publicUrl;
 }
 
-export async function deleteServiceCover(url: string): Promise<void> {
+export async function uploadServiceCover(file: File): Promise<string> {
+  return uploadFile(file, 'services');
+}
+
+export async function uploadBarberPhoto(file: File): Promise<string> {
+  return uploadFile(file, 'barbers');
+}
+
+export async function deleteStorageAsset(url: string): Promise<void> {
   if (!url.includes(BUCKET)) return;
   const path = url.split(`${BUCKET}/`)[1];
   if (!path) return;
   await supabase.storage.from(BUCKET).remove([path]);
+}
+
+export async function deleteServiceCover(url: string): Promise<void> {
+  return deleteStorageAsset(url);
 }

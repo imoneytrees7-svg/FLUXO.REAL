@@ -11,6 +11,7 @@ import { ListRowSkeleton } from '@/components/ui/skeletons';
 import { notifySuccess, notifyError } from '@/lib/notify';
 import { getShopSettings, subscribeShopSettings } from '@/lib/settings-service';
 import { getBarbers, subscribeBarbers } from '@/lib/barber-service';
+import { ManualBookingDialog } from '@/components/booking/manual-booking-dialog';
 
 const statusConfig: Record<AdminAppointment['status'], { label: string; className: string }> = {
   agendado: { label: 'Agendado', className: 'bg-blue-50 text-blue-600' },
@@ -25,6 +26,7 @@ export default function AgendaPage() {
   const [copied, setCopied] = useState(false);
   const [slug, setSlug] = useState(getShopSettings().slug);
   const [barberVersion, setBarberVersion] = useState(0);
+  const [bookingOpen, setBookingOpen] = useState(false);
 
   useEffect(() => subscribeShopSettings(() => setSlug(getShopSettings().slug)), []);
   useEffect(() => subscribeBarbers(() => setBarberVersion((v) => v + 1)), []);
@@ -86,7 +88,10 @@ export default function AgendaPage() {
             Motor de agendamentos e horários do dia.
           </p>
         </div>
-        <button className="inline-flex items-center gap-1.5 rounded-lg bg-couro-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-couro-700 shrink-0">
+        <button
+          onClick={() => setBookingOpen(true)}
+          className="inline-flex items-center gap-1.5 rounded-lg bg-couro-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-couro-700 shrink-0"
+        >
           <Plus className="h-4 w-4" strokeWidth={2} />
           Novo Agendamento
         </button>
@@ -211,6 +216,8 @@ export default function AgendaPage() {
           })}
         </div>
       </div>
+
+      <ManualBookingDialog open={bookingOpen} onOpenChange={setBookingOpen} />
     </AppShell>
   );
 }

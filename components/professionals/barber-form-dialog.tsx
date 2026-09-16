@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { ImagePlus, Loader2, X, CalendarCheck } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { notifySuccess } from '@/lib/notify';
+import { notifySuccess, notifyError } from '@/lib/notify';
+import { uploadBarberPhoto, deleteStorageAsset, UploadError } from '@/lib/service-media';
 import {
   Dialog,
   DialogContent,
@@ -45,6 +46,8 @@ export function BarberFormDialog({ open, barber, onOpenChange, onSave }: BarberF
   const [active, setActive] = useState(true);
   const [vipOnly, setVipOnly] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -58,27 +61,20 @@ export function BarberFormDialog({ open, barber, onOpenChange, onSave }: BarberF
     setGcalConnected(false);
   }, [open, barber]);
 
-  const handleFile = (file: File | undefined) => {
+  const handleFile = async (file: File | undefined) => {
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        const size = 128;
-        canvas.width = size;
-        canvas.height = size;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return;
-        const scale = Math.max(size / img.width, size / img.height);
-        const w = img.width * scale;
-        const h = img.height * scale;
-        ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
-        setPhotoUrl(canvas.toDataURL('image/jpeg', 0.72));
-      };
-      img.src = reader.result as string;
-    };
-    reader.readAsDataURL(file);
+    setUploadError('');
+    setUploading(true);
+    try {
+      const url = await uploadBarberPhoto(file);
+      if (photoUrl) void deleteStorageAsset(photoUrl);
+      setPhotoUrl(url);
+    } catch (err) {
+      setUploadError(err instanceof UploadError ? err.message : 'Não foi possível enviar a imagem.');
+    } finally {
+      setUploading(false);
+      if (fileRef.current) fileRef.current.value = '';
+    }
   };
 
   const handleSubmit = () => {
@@ -145,10 +141,19 @@ export function BarberFormDialog({ open, barber, onOpenChange, onSave }: BarberF
               <input
                 ref={fileRef}
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp"
                 className="hidden"
-                onChange={(e) => handleFile(e.target.files?.[0])}
+                onChange={(e) => void handleFile(e.target.files?.[0])}
               />
+              {uploading && (
+                <p className="text-[11px] font-medium text-couro-300 flex items-center gap-1">
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                  Enviando imagem...
+                </p>
+              )}
+              {uploadError && (
+                <p className="text-[11px] font-medium text-red-400">{uploadError}</p>
+              )}
               <div className="flex items-center gap-1.5">
                 <span className="text-[10px] uppercase tracking-wide text-zinc-500">ou escolha:</span>
                 {QUICK_AVATARS.map((url) => (
