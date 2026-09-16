@@ -24,6 +24,7 @@ export function AuthGate({
   useEffect(() => {
     let cancelled = false;
     void getSessionUser().then((u) => {
+      console.log('[gate] AuthGate — perfil recebido:', u ? { role: u.role, status: u.status, barbershopId: u.barbershopId } : null);
       if (cancelled) return;
       setUser(u);
       setReady(true);
@@ -36,13 +37,20 @@ export function AuthGate({
   useEffect(() => {
     if (!ready || !user) return;
     if (requireAdmin && !isBackofficeRole(user.role)) {
+      console.log('[gate] AuthGate — redirecionando: cargo', user.role, 'não é do painel.');
       router.replace(getRedirectPathForUser(user));
     }
   }, [ready, user, requireAdmin, router]);
 
-  if (!ready) return <FullScreenLoader />;
+  if (!ready) {
+    console.log('[gate] AuthGate — aguardando verificação de sessão...');
+    return <FullScreenLoader />;
+  }
 
-  if (!user) return <UnifiedLogin />;
+  if (!user) {
+    console.log('[gate] AuthGate — sem usuário: exibindo tela de login (esse é o ponto do loop se a sessão existir mas o perfil falhar).');
+    return <UnifiedLogin />;
+  }
 
   if (user.status === 'pending' && user.role !== 'client') {
     return <FullScreenLoader label="Aguardando aprovação..." />;

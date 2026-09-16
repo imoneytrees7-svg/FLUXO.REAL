@@ -34,14 +34,19 @@ export function UnifiedLogin({
 
   useEffect(() => {
     void getSessionUser().then((user) => {
+      console.log('[login] Sessão detectada no /login:', user ? { role: user.role, status: user.status, barbershopId: user.barbershopId } : null);
       if (!user) return;
       if (user.role === 'client') {
+        console.log('[login] Redirecionando cliente para a agenda.');
         router.replace(redirectTo || '/agendar/barbearia-navalha');
       } else if (user.status === 'pending') {
+        console.log('[login] Redirecionando para aguardando aprovação.');
         router.replace('/aguardando-aprovacao');
       } else if (!user.barbershopId) {
+        console.log('[login] owner/staff sem barbearia — redirecionando para criar-barbearia.');
         router.replace('/criar-barbearia');
       } else {
+        console.log('[login] Redirecionando para /admin/dashboard.');
         router.replace('/admin/dashboard');
       }
       router.refresh();

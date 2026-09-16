@@ -17,6 +17,7 @@ export function OwnerGate({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     void getSessionUser().then((u) => {
+      console.log('[gate] OwnerGate — perfil recebido:', u ? { role: u.role, status: u.status } : null);
       if (cancelled) return;
       setUser(u);
       setReady(true);

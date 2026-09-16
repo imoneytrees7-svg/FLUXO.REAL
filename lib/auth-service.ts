@@ -33,7 +33,24 @@ async function fetchProfile(userId: string): Promise<User | null> {
     .select('id, email, full_name, role, status, barbershop_id, avatar_url')
     .eq('id', userId)
     .maybeSingle();
-  if (error || !data) return null;
+  if (error) {
+    console.error('[auth] Falha ao ler o perfil no banco:', error.message, error.code);
+    return null;
+  }
+  if (!data) {
+    console.warn(
+      '[auth] Nenhum perfil encontrado para o usuário',
+      userId,
+      '— confirme que a linha em profiles tem o MESMO id do usuário em auth.users (Authentication > Users).',
+    );
+    return null;
+  }
+  console.log('[auth] Perfil carregado:', {
+    id: data.id,
+    role: data.role,
+    status: data.status,
+    barbershop_id: data.barbershop_id,
+  });
   return {
     id: data.id,
     email: data.email,
@@ -52,7 +69,11 @@ export async function getSessionUser(): Promise<User | null> {
   }
   const { data } = await supabase.auth.getSession();
   const userId = data.session?.user?.id;
-  if (!userId) return null;
+  if (!userId) {
+    console.log('[auth] getSessionUser: nenhuma sessão ativa (cookie de sessão ausente ou expirado).');
+    return null;
+  }
+  console.log('[auth] getSessionUser: sessão encontrada para', userId);
   return fetchProfile(userId);
 }
 
@@ -64,6 +85,7 @@ export async function onAuthChange(
     return subscribeMockUser(cb);
   }
   const { data } = supabase.auth.onAuthStateChange(async (event) => {
+    console.log('[auth] onAuthStateChange — evento:', event);
     // The callback runs synchronously during event processing — async work
     // must be wrapped to avoid a supabase-js deadlock.
     void (async () => {
@@ -74,6 +96,7 @@ export async function onAuthChange(
       const { data: s } = await supabase.auth.getSession();
       const userId = s.session?.user?.id;
       if (!userId) {
+        console.log('[auth] onAuthStateChange: sem usuário na sessão — limpando estado.');
         cb(null);
         return;
       }
@@ -293,7 +316,12 @@ export async function getMyShop(): Promise<{
 }
 
 export function getRedirectPathForUser(user: User): string {
-  if (user.role === 'client') return `/agendar/barbearia-navalha`;
-  if (user.status === 'pending') return '/aguardando-aprovacao';
-  return '/admin/dashboard';
+  const path =
+    user.role === 'client'
+      ? `/agendar/barbearia-navalha`
+      : user.status === 'pending'
+        ? '/aguardando-aprovacao'
+        : '/admin/dashboard';
+  console.log('[auth] Rota de destino para o usuário:', path, '— cargo:', user.role, 'status:', user.status);
+  return path;
 }
