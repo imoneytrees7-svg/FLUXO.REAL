@@ -43,7 +43,8 @@ export function UnifiedLogin({
         env_missing:
           'Configuração ausente no servidor (variáveis do Supabase). Confirme as variáveis NEXT_PUBLIC_* na Vercel para o ambiente Production e faça o redeploy.',
         exchange_failed:
-          'O código de login do Google expirou ou já foi usado. Clique em entrar com Google novamente — se persistir, confira as URLs de redirecionamento no Supabase.',
+          'Falha na troca do código de login com o Google. Detalhe técnico: ' +
+          (params.get('detail') ?? 'não informado — verifique os registros do servidor.'),
         no_user:
           'A sessão foi criada, mas não foi possível ler o usuário. Tente novamente em instantes.',
         unexpected:

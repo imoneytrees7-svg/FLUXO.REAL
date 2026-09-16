@@ -11,11 +11,12 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const code = searchParams.get('code');
 
-  const fail = (reason: string, code?: string) => {
+  const fail = (reason: string, code?: string, detail?: string) => {
     console.error('[oauth-callback]', reason);
     const url = new URL('/login', request.url);
     url.searchParams.set('error', 'oauth');
     if (code) url.searchParams.set('reason', code);
+    if (detail) url.searchParams.set('detail', detail);
     return NextResponse.redirect(url);
   };
 
@@ -62,7 +63,11 @@ export async function GET(request: NextRequest) {
         response.cookies.getAll().forEach((c) => redirect.cookies.set(c));
         return redirect;
       }
-      return fail(`Falha ao trocar o código por sessão: ${error.message}`, 'exchange_failed');
+      return fail(
+        `exchange_failed: ${error.message} (code=${(error as { code?: string }).code ?? 'n/a'})`,
+        'exchange_failed',
+        `${error.message}${(error as { code?: string }).code ? ` [${(error as { code?: string }).code}]` : ''}`,
+      );
     }
 
     const { data, error: userError } = await supabase.auth.getUser();

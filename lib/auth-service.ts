@@ -128,16 +128,19 @@ export async function loginWithGoogle(): Promise<void> {
   // The OAuth round-trip lands on /auth/callback, which exchanges the code for
   // a session, resolves the profile's role server-side and redirects straight
   // to the user's area (client booking page or the admin dashboard).
+  const redirectTo =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}/auth/callback`
+      : undefined;
+  console.log('[auth] signInWithOAuth redirectTo:', redirectTo);
   const { error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
-    options: {
-      redirectTo:
-        typeof window !== 'undefined'
-          ? `${window.location.origin}/auth/callback`
-          : undefined,
-    },
+    options: { redirectTo },
   });
-  if (error) throw { message: mapSupabaseError(error.message) } as AuthErrorShape;
+  if (error) {
+    console.error('[auth] Google Auth Error:', JSON.stringify(error, null, 2));
+    throw { message: mapSupabaseError(error.message) } as AuthErrorShape;
+  }
 }
 
 export async function signUpWithEmail(
