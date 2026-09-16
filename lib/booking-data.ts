@@ -14,10 +14,20 @@ function generateSlots(): { time: string; available: boolean }[] {
     '13:00', '13:30', '14:00', '14:30', '15:00', '15:30',
     '16:00', '16:30', '17:00', '17:30', '18:00', '18:30',
   ];
-  return baseTimes.map((time, i) => ({
-    time,
-    available: i % 4 !== 0 && i % 7 !== 0,
-  }));
+  return baseTimes.map((time) => ({ time, available: true }));
+}
+
+function isPastTimeToday(dateIso: string, time: string): boolean {
+  const now = new Date();
+  const braOffset = -3 * 60;
+  const braNow = new Date(now.getTime() + (braOffset + now.getTimezoneOffset()) * 60000);
+  const braDateStr = `${braNow.getFullYear()}-${String(braNow.getMonth() + 1).padStart(2, '0')}-${String(braNow.getDate()).padStart(2, '0')}`;
+  if (dateIso !== braDateStr) return false;
+  const braHour = braNow.getHours();
+  const braMin = braNow.getMinutes();
+  const nowMin = braHour * 60 + braMin;
+  const [h, m] = time.split(':').map(Number);
+  return h * 60 + m <= nowMin;
 }
 
 export function generateDaySlots(): DaySlot[] {
@@ -31,12 +41,16 @@ export function generateDaySlots(): DaySlot[] {
     const dd = String(d.getDate()).padStart(2, '0');
     const mm = String(d.getMonth() + 1).padStart(2, '0');
     const yyyy = String(d.getFullYear());
+    const dateIso = `${yyyy}-${mm}-${dd}`;
     return {
       date: `${dd}/${mm}`,
-      dateIso: `${yyyy}-${mm}-${dd}`,
+      dateIso,
       label: `${dd} ${monthNames[d.getMonth()]}`,
       weekday: i === 0 ? 'Hoje' : i === 1 ? 'Amanhã' : dayNames[d.getDay()],
-      slots: generateSlots(),
+      slots: generateSlots().map((s) => ({
+        ...s,
+        available: s.available && !isPastTimeToday(dateIso, s.time),
+      })),
     };
   });
 }

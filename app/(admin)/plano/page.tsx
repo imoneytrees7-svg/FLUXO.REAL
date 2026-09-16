@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { AppShell } from '@/components/layout/app-shell';
 import { OwnerGate } from '@/components/auth/owner-gate';
-import { Check, Crown, Sparkles, Zap, Building2 } from 'lucide-react';
+import { Check, Crown, Sparkles, Zap, Building2, Lock } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 type PlanId = 'starter' | 'pro' | 'empire';
@@ -69,8 +69,8 @@ function nextBillingDate(): string {
 }
 
 export default function PlanoPage() {
-  const [currentPlan, setCurrentPlan] = useState<PlanId>('pro');
-  const [pendingPlan, setPendingPlan] = useState<Plan | null>(null);
+  const [currentPlan] = useState<PlanId>('pro');
+  const [lockedTooltip, setLockedTooltip] = useState<PlanId | null>(null);
 
   const activePlan = PLANS.find((p) => p.id === currentPlan)!;
 
@@ -167,61 +167,34 @@ export default function PlanoPage() {
                 </ul>
 
                 <button
-                  onClick={() => !isCurrent && setPendingPlan(plan)}
-                  disabled={isCurrent}
+                  onClick={() => !isCurrent && setLockedTooltip(plan.id)}
+                  disabled={true}
                   className={cn(
-                    'w-full rounded-lg py-2.5 text-sm font-bold transition-colors',
+                    'flex w-full items-center justify-center gap-1.5 rounded-lg py-2.5 text-sm font-bold transition-colors',
                     isCurrent
                       ? 'cursor-default border border-chumbo-700 text-zinc-500'
-                      : plan.id === 'empire'
-                        ? 'bg-couro-600 text-white hover:bg-couro-500'
-                        : 'border border-couro-500 text-couro-300 hover:bg-couro-600/10',
+                      : 'cursor-not-allowed border border-chumbo-700 bg-chumbo-800 text-zinc-500',
                   )}
                 >
-                  {isCurrent ? 'Plano atual' : 'Fazer Upgrade / Alterar Plano'}
+                  {isCurrent ? (
+                    'Plano atual'
+                  ) : (
+                    <>
+                      <Lock className="h-3.5 w-3.5" strokeWidth={2} />
+                      Fazer Upgrade
+                    </>
+                  )}
                 </button>
+                {!isCurrent && lockedTooltip === plan.id && (
+                  <div className="mt-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] font-medium text-amber-400 text-center">
+                    Integração em desenvolvimento. O upgrade automático via PIX/Cartão estará disponível em breve.
+                  </div>
+                )}
               </div>
             );
           })}
         </div>
 
-        {/* Mock confirmation dialog */}
-        {pendingPlan && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-chumbo-950/80 px-4">
-            <div className="w-full max-w-sm rounded-2xl border border-chumbo-700 bg-chumbo-900 p-6 animate-fade-in-up">
-              <div className="mb-4 flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-couro-600 text-chumbo-950">
-                  <pendingPlan.icon className="h-5 w-5" />
-                </div>
-                <div>
-                  <h4 className="font-display text-lg font-700 text-white">Alterar para {pendingPlan.name}?</h4>
-                  <p className="text-xs text-zinc-500">R$ {pendingPlan.price},00/mês</p>
-                </div>
-              </div>
-              <p className="mb-5 text-sm text-zinc-400">
-                Simulação: em produção, aqui você seria levado ao checkout seguro para
-                confirmar a mudança de plano.
-              </p>
-              <div className="flex gap-2">
-                <button
-                  onClick={() => setPendingPlan(null)}
-                  className="flex-1 rounded-lg border border-chumbo-700 py-2.5 text-sm font-semibold text-zinc-300 transition-colors hover:bg-chumbo-800"
-                >
-                  Cancelar
-                </button>
-                <button
-                  onClick={() => {
-                    setCurrentPlan(pendingPlan.id);
-                    setPendingPlan(null);
-                  }}
-                  className="flex-1 rounded-lg bg-couro-600 py-2.5 text-sm font-bold text-chumbo-950 transition-colors hover:bg-couro-500"
-                >
-                  Confirmar Mudança
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
       </AppShell>
     </OwnerGate>
   );

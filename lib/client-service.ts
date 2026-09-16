@@ -69,12 +69,24 @@ export function subscribeClients(listener: () => void): () => void {
   return getBookingStore().subscribe(listener);
 }
 
+async function resolveShopId(): Promise<string | null> {
+  const { data, error } = await supabase.rpc('get_my_barbershop');
+  if (error || !data || data.length === 0) return null;
+  return data[0].id as string;
+}
+
 async function fetchClientRows(): Promise<ClientRow[]> {
+  const shopId = await resolveShopId();
+  if (!shopId) return [];
   const { data, error } = await supabase
     .from('clients')
-    .select('id, name, phone, is_vip');
-  if (error || !data) return [];
-  return data as ClientRow[];
+    .select('id, name, phone, is_vip')
+    .eq('barbershop_id', shopId);
+  if (error) {
+    console.error('[fetchClientRows] Supabase error:', error.message);
+    return [];
+  }
+  return (data ?? []) as ClientRow[];
 }
 
 // Loads the VIP flag from the database onto the derived list, matching by phone.
@@ -90,13 +102,26 @@ export async function loadClientVipFlags(): Promise<ClientCrmRecord[]> {
 export async function setClientVip(
   client: Pick<ClientCrmRecord, 'name' | 'phoneDigits' | 'isVip'>,
 ): Promise<void> {
-  await supabase
+  const shopId = await resolveShopId();
+  if (!shopId) {
+    console.error('[setClientVip] No barbershop_id resolved — cannot upsert client.');
+    return;
+  }
+  const { error } = await supabase
     .from('clients')
     .upsert(
-      { name: client.name, phone: client.phoneDigits, is_vip: client.isVip },
+      {
+        name: client.name,
+        phone: client.phoneDigits,
+        is_vip: client.isVip,
+        barbershop_id: shopId,
+        updated_at: new Date().toISOString(),
+      },
       { onConflict: 'phone' },
-    )
-    .then(() => undefined, () => undefined);
+    );
+  if (error) {
+    console.error('[setClientVip] Supabase upsert error:', error.message, error.code);
+  }
 }
 
 export function filterClients(
