@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { ImagePlus, Loader2, X, CalendarCheck } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { notifySuccess, notifyError } from '@/lib/notify';
-import { uploadBarberPhoto, deleteStorageAsset, UploadError } from '@/lib/service-media';
+import { uploadBarberPhoto as _unused, resizeAndUploadBarberPhoto, deleteStorageAsset, UploadError } from '@/lib/service-media';
+void _unused;
 import {
   Dialog,
   DialogContent,
@@ -66,7 +67,7 @@ export function BarberFormDialog({ open, barber, onOpenChange, onSave }: BarberF
     setUploadError('');
     setUploading(true);
     try {
-      const url = await uploadBarberPhoto(file);
+      const url = await resizeAndUploadBarberPhoto(file);
       if (photoUrl) void deleteStorageAsset(photoUrl);
       setPhotoUrl(url);
     } catch (err) {
@@ -141,7 +142,7 @@ export function BarberFormDialog({ open, barber, onOpenChange, onSave }: BarberF
               <input
                 ref={fileRef}
                 type="file"
-                accept="image/jpeg,image/png,image/webp"
+                accept="image/jpeg,image/png"
                 className="hidden"
                 onChange={(e) => void handleFile(e.target.files?.[0])}
               />
@@ -154,6 +155,7 @@ export function BarberFormDialog({ open, barber, onOpenChange, onSave }: BarberF
               {uploadError && (
                 <p className="text-[11px] font-medium text-red-400">{uploadError}</p>
               )}
+              <p className="text-[10px] text-zinc-500">JPG ou PNG — 400x400px (redimensionamento automático).</p>
               <div className="flex items-center gap-1.5">
                 <span className="text-[10px] uppercase tracking-wide text-zinc-500">ou escolha:</span>
                 {QUICK_AVATARS.map((url) => (
@@ -300,12 +302,12 @@ export function BarberFormDialog({ open, barber, onOpenChange, onSave }: BarberF
 }
 
 const inputCls =
-  'w-full rounded-lg border border-chumbo-700 bg-chumbo-950 px-3 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 outline-none transition-colors focus:border-couro-500 focus:ring-1 focus:ring-couro-500';
+  'w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-sm text-black placeholder:text-zinc-400 outline-none transition-colors focus:border-couro-500 focus:ring-1 focus:ring-couro-500';
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <label className="mb-1.5 block text-xs font-medium text-zinc-400">{label}</label>
+      <label className="mb-1.5 block text-xs font-medium text-zinc-300">{label}</label>
       {children}
     </div>
   );

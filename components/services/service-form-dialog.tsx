@@ -139,7 +139,7 @@ export function ServiceFormDialog({ open, service, onOpenChange, onSave }: Servi
               <select
                 value={durationMinutes}
                 onChange={(e) => setDurationMinutes(Number(e.target.value))}
-                className={cn(inputCls, '[color-scheme:dark]')}
+                className={cn(inputCls, '[color-scheme:light]')}
               >
                 {DURATION_PRESETS.map((m) => (
                   <option key={m} value={m}>
@@ -152,7 +152,7 @@ export function ServiceFormDialog({ open, service, onOpenChange, onSave }: Servi
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className={cn(inputCls, '[color-scheme:dark]')}
+                className={cn(inputCls, '[color-scheme:light]')}
               >
                 {CATEGORIES.map((c) => (
                   <option key={c} value={c}>
@@ -308,7 +308,7 @@ export function ServiceFormDialog({ open, service, onOpenChange, onSave }: Servi
 }
 
 const inputCls =
-  'w-full rounded-lg border border-chumbo-700 bg-chumbo-950 px-3 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 outline-none transition-colors focus:border-couro-500 focus:ring-1 focus:ring-couro-500';
+  'w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-sm text-black placeholder:text-zinc-400 outline-none transition-colors focus:border-couro-500 focus:ring-1 focus:ring-couro-500';
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (

@@ -352,12 +352,14 @@ function AddClientDialog({
     serviceTitle: string;
     professionalName?: string;
     amount?: number;
+    notes?: string;
   }) => Promise<void>;
 }) {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [serviceId, setServiceId] = useState('');
   const [barberId, setBarberId] = useState('');
+  const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
 
   const selectedService = services.find((s) => s.id === serviceId);
@@ -371,6 +373,7 @@ function AddClientDialog({
       serviceTitle: selectedService?.title ?? 'Serviço avulso',
       professionalName: barbers.find((b) => b.id === barberId)?.name,
       amount: selectedService?.price ?? 0,
+      notes: notes.trim(),
     });
     setSaving(false);
   };
@@ -389,7 +392,7 @@ function AddClientDialog({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Nome completo"
-              className="w-full rounded-lg border border-zinc-200 px-3 py-2.5 text-sm outline-none focus:border-couro-500 focus:ring-1 focus:ring-couro-500"
+              className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-sm text-black placeholder:text-zinc-400 outline-none focus:border-couro-500 focus:ring-1 focus:ring-couro-500"
             />
           </div>
           <div>
@@ -398,7 +401,7 @@ function AddClientDialog({
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="11 91234-5678"
-              className="w-full rounded-lg border border-zinc-200 px-3 py-2.5 text-sm outline-none focus:border-couro-500 focus:ring-1 focus:ring-couro-500"
+              className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-sm text-black placeholder:text-zinc-400 outline-none focus:border-couro-500 focus:ring-1 focus:ring-couro-500"
             />
           </div>
           <div>
@@ -406,7 +409,7 @@ function AddClientDialog({
             <select
               value={serviceId}
               onChange={(e) => setServiceId(e.target.value)}
-              className="w-full rounded-lg border border-zinc-200 px-3 py-2.5 text-sm outline-none focus:border-couro-500"
+              className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-sm text-black outline-none focus:border-couro-500 focus:ring-1 focus:ring-couro-500"
             >
               <option value="">Serviço avulso</option>
               {services.map((s) => (
@@ -421,7 +424,7 @@ function AddClientDialog({
             <select
               value={barberId}
               onChange={(e) => setBarberId(e.target.value)}
-              className="w-full rounded-lg border border-zinc-200 px-3 py-2.5 text-sm outline-none focus:border-couro-500"
+              className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-sm text-black outline-none focus:border-couro-500 focus:ring-1 focus:ring-couro-500"
             >
               <option value="">Sem preferência</option>
               {barbers.map((b) => (
@@ -430,6 +433,16 @@ function AddClientDialog({
                 </option>
               ))}
             </select>
+          </div>
+          <div>
+            <label className="mb-1 block text-sm font-medium text-zinc-700">Observações / Horário de chegada</label>
+            <textarea
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              rows={2}
+              placeholder="Ex: chegou às 14h, prefere atendimento rápido..."
+              className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-sm text-black placeholder:text-zinc-400 outline-none focus:border-couro-500 focus:ring-1 focus:ring-couro-500 resize-none"
+            />
           </div>
         </div>
         <div className="mt-5 flex gap-3">

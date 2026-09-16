@@ -4,6 +4,8 @@ import { USE_MOCK_DATA } from '@/lib/config';
 const BUCKET = 'service-media';
 const MAX_BYTES = 5 * 1024 * 1024;
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const BARBER_ALLOWED_TYPES = ['image/jpeg', 'image/png'];
+const BARBER_SIZE = 400;
 
 export class UploadError extends Error {}
 
@@ -69,4 +71,58 @@ export async function deleteStorageAsset(url: string): Promise<void> {
 
 export async function deleteServiceCover(url: string): Promise<void> {
   return deleteStorageAsset(url);
+}
+
+export async function resizeAndUploadBarberPhoto(file: File): Promise<string> {
+  if (USE_MOCK_DATA) {
+    throw new UploadError('Upload indisponível no modo demonstração.');
+  }
+  if (!BARBER_ALLOWED_TYPES.includes(file.type)) {
+    throw new UploadError('Formato não suportado. Envie apenas JPG ou PNG.');
+  }
+  if (file.size > MAX_BYTES) {
+    throw new UploadError('Imagem muito grande. O limite é 5 MB.');
+  }
+
+  const resizedBlob = await resizeImageToSquare(file, BARBER_SIZE);
+  const resizedFile = new File([resizedBlob], file.name.replace(/\.[^.]+$/, '.jpg'), {
+    type: 'image/jpeg',
+  });
+
+  return uploadFile(resizedFile, 'barbers');
+}
+
+function resizeImageToSquare(file: File, size: number): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new UploadError('Não foi possível processar a imagem.'));
+          return;
+        }
+        const scale = Math.max(size / img.width, size / img.height);
+        const w = img.width * scale;
+        const h = img.height * scale;
+        ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+        canvas.toBlob(
+          (blob) => {
+            if (blob) resolve(blob);
+            else reject(new UploadError('Não foi possível processar a imagem.'));
+          },
+          'image/jpeg',
+          0.85,
+        );
+      };
+      img.onerror = () => reject(new UploadError('Não foi possível carregar a imagem.'));
+      img.src = reader.result as string;
+    };
+    reader.onerror = () => reject(new UploadError('Não foi possível ler o arquivo.'));
+    reader.readAsDataURL(file);
+  });
 }

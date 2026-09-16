@@ -16,6 +16,7 @@ export type WaitlistEntry = {
   paymentMethod: PaymentMethod | null;
   amount: number;
   position: number;
+  notes: string;
   createdAt: string;
 };
 
@@ -29,6 +30,7 @@ type WaitlistRow = {
   payment_method: string | null;
   amount: number;
   position: number;
+  notes: string;
   created_at: string;
 };
 
@@ -43,6 +45,7 @@ function mapRow(row: WaitlistRow): WaitlistEntry {
     paymentMethod: (row.payment_method as PaymentMethod) ?? null,
     amount: Number(row.amount),
     position: row.position,
+    notes: row.notes ?? '',
     createdAt: row.created_at,
   };
 }
@@ -76,7 +79,7 @@ export async function loadWaitlist(): Promise<void> {
 
   const { data, error } = await supabase
     .from('waitlist_entries')
-    .select('id, client_name, client_phone, service_title, professional_name, status, payment_method, amount, position, created_at')
+    .select('id, client_name, client_phone, service_title, professional_name, status, payment_method, amount, position, notes, created_at')
     .eq('barbershop_id', shopId)
     .order('position', { ascending: true });
 
@@ -112,6 +115,7 @@ export async function addToWaitlist(params: {
   serviceTitle: string;
   professionalName?: string;
   amount?: number;
+  notes?: string;
 }): Promise<WaitlistEntry | null> {
   const shopId = await resolveShopId();
   if (!shopId) return null;
@@ -130,8 +134,9 @@ export async function addToWaitlist(params: {
       amount: params.amount ?? 0,
       position: nextPosition,
       status: 'na_fila',
+      notes: params.notes ?? '',
     })
-    .select('id, client_name, client_phone, service_title, professional_name, status, payment_method, amount, position, created_at')
+    .select('id, client_name, client_phone, service_title, professional_name, status, payment_method, amount, position, notes, created_at')
     .maybeSingle();
 
   if (error || !data) return null;
