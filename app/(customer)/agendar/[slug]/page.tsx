@@ -1,70 +1,139 @@
 'use client';
 
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useState, useMemo } from 'react';
 import { useBookingRouting } from '@/hooks/use-booking-routing';
 import { ClientBookingFlow } from '@/components/booking/client-booking-flow';
 import { getShopBySlug, isDemoShop } from '@/lib/link-service';
-import { Frown } from 'lucide-react';
+import {
+  fetchShopBySlug,
+  fetchPublicProfessionals,
+  fetchPublicServices,
+  toBookingBarber,
+  type PublicShop,
+} from '@/lib/public-booking-data';
+import type { Barber } from '@/lib/barber-types';
+import type { BookingBarber } from '@/lib/booking-types';
+import type { Service } from '@/lib/services-data';
+import { Frown, Loader2 } from 'lucide-react';
 
-type ShopData = {
-  name: string;
-  tagline: string;
-  found: boolean;
+type LoadState = {
+  loading: boolean;
+  shop: PublicShop | null;
+  professionals: Barber[];
+  services: Service[];
+  notFound: boolean;
 };
 
-// Fallback used while the Supabase query is in flight, or when the slug
-// doesn't match any shop. A local getShopBySlug is consulted first so the
-// demo/default barbearia never breaks, then the database is queried.
-function useShopData(slug: string): ShopData {
-  const [data, setData] = useState<ShopData>(() => {
-    const local = getShopBySlug(slug);
-    return { name: local.name, tagline: local.tagline, found: true };
+function usePublicBookingData(slug: string): LoadState {
+  const [state, setState] = useState<LoadState>({
+    loading: true,
+    shop: null,
+    professionals: [],
+    services: [],
+    notFound: false,
   });
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      try {
-        const { supabase } = await import('@/lib/supabase');
-        const { data: row, error } = await supabase
-          .from('barbershops')
-          .select('name, slug')
-          .ilike('slug', slug)
-          .maybeSingle();
+      // Try the database first (production shops).
+      const shop = await fetchShopBySlug(slug);
+      if (cancelled) return;
 
-        if (cancelled) return;
-
-        if (error || !row) {
-          // Database didn't find it. Check if it's in the local demo directory.
-          const isDemo = isDemoShop(slug);
-          if (isDemo) {
-            const local = getShopBySlug(slug);
-            setData({ name: local.name, tagline: local.tagline, found: true });
-          } else {
-            setData({ name: slug, tagline: '', found: false });
-          }
-          return;
-        }
-
-        setData({ name: row.name, tagline: '', found: true });
-      } catch {
-        if (!cancelled) {
+      if (!shop) {
+        // Fall back to the local demo directory.
+        if (isDemoShop(slug)) {
           const local = getShopBySlug(slug);
-          setData({ name: local.name, tagline: local.tagline, found: true });
+          setState({
+            loading: false,
+            shop: {
+              id: 'demo',
+              name: local.name,
+              slug,
+              tagline: local.tagline,
+              logoUrl: null,
+              bannerUrl: null,
+              primaryColor: '#b8873b',
+            },
+            professionals: [],
+            services: [],
+            notFound: false,
+          });
+        } else {
+          setState({
+            loading: false,
+            shop: null,
+            professionals: [],
+            services: [],
+            notFound: true,
+          });
         }
+        return;
       }
+
+      const [professionals, services] = await Promise.all([
+        fetchPublicProfessionals(shop.id),
+        fetchPublicServices(shop.id),
+      ]);
+      if (cancelled) return;
+
+      setState({
+        loading: false,
+        shop,
+        professionals,
+        services,
+        notFound: false,
+      });
     })();
     return () => { cancelled = true; };
   }, [slug]);
 
-  return data;
+  return state;
 }
 
 function BookingPageContent({ slug }: { slug: string }) {
   const routing = useBookingRouting(slug);
-  const shop = useShopData(slug);
+  const data = usePublicBookingData(slug);
 
-  if (!shop.found) {
+  // Merge database professionals into the booking routing results.
+  // The routing hook reads from the admin barber-service store (which is
+  // auth-gated), so on the public page it may come back empty. We augment it
+  // with the professionals fetched directly from the database.
+  const visibleBarbers: BookingBarber[] = useMemo(() => {
+    if (data.professionals.length === 0) {
+      return routing.visibleBarbers;
+    }
+    const fromDb = data.professionals.map(toBookingBarber);
+    if (routing.isVipAccess) {
+      // VIP sees everyone, including locked professionals.
+      return fromDb;
+    }
+    // Universal link: only show professionals whose agenda is NOT locked
+    // (onlyFixedClients = false).
+    return fromDb.filter((b) => !b.onlyFixedClients);
+  }, [data.professionals, routing.visibleBarbers, routing.isVipAccess]);
+
+  const lockedBarbers: BookingBarber[] = useMemo(() => {
+    if (data.professionals.length === 0) {
+      return routing.lockedBarbers;
+    }
+    const fromDb = data.professionals.map(toBookingBarber);
+    if (routing.isVipAccess) return [];
+    return fromDb.filter((b) => b.onlyFixedClients);
+  }, [data.professionals, routing.lockedBarbers, routing.isVipAccess]);
+
+  if (data.loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-chumbo-950">
+        <div className="flex flex-col items-center gap-3">
+          <Loader2 className="h-8 w-8 animate-spin text-couro-500" strokeWidth={1.75} />
+          <p className="text-sm text-zinc-500">Carregando agendamento...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (data.notFound || !data.shop) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-chumbo-950 px-4 text-center">
         <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-chumbo-800">
@@ -83,12 +152,13 @@ function BookingPageContent({ slug }: { slug: string }) {
 
   return (
     <ClientBookingFlow
-      shopName={shop.name}
-      shopTagline={shop.tagline}
+      shopName={data.shop.name}
+      shopTagline={data.shop.tagline}
       isVipAccess={routing.isVipAccess}
       preselectedBarber={routing.preselectedBarber}
-      visibleBarbers={routing.visibleBarbers}
-      lockedBarbers={routing.lockedBarbers}
+      visibleBarbers={visibleBarbers}
+      lockedBarbers={lockedBarbers}
+      publicServices={data.services.length > 0 ? data.services : undefined}
     />
   );
 }
@@ -103,7 +173,7 @@ export default function CustomerBookingPage({
       fallback={
         <div className="flex min-h-screen items-center justify-center bg-chumbo-950">
           <div className="flex flex-col items-center gap-3">
-            <div className="h-8 w-8 animate-spin rounded-full border-2 border-chumbo-700 border-t-couro-500" />
+            <Loader2 className="h-8 w-8 animate-spin text-couro-500" strokeWidth={1.75} />
             <p className="text-sm text-zinc-500">Carregando agendamento...</p>
           </div>
         </div>

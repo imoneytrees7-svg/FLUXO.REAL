@@ -519,7 +519,7 @@ export default function ConfiguracoesPage() {
               </p>
               <p className="text-xs text-zinc-500">
                 {calendarStatus === 'conectado'
-                  ? `${calendarEmail || 'navalha.barberia@gmail.com'} • Sincronização ativa`
+                  ? `${calendarEmail || 'Sua conta Google'} • Sincronização ativa`
                   : 'Conecte para sincronizar agendamentos bidirecionalmente.'}
               </p>
             </div>

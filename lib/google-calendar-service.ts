@@ -68,13 +68,26 @@ export async function setCalendarConnection(connected: boolean): Promise<void> {
   const { getBookingStore } = await import('@/lib/booking-store');
   const store = getBookingStore();
   const current = store.getCalendar();
-  store.setCalendar({ ...current, connected });
+
+  // Resolve the owner's email dynamically from the Supabase session —
+  // never fall back to a hardcoded address.
+  let email = current.email || '';
+  if (!email) {
+    try {
+      const { data: authData } = await supabase.auth.getUser();
+      email = authData?.user?.email ?? '';
+    } catch {
+      // keep empty string
+    }
+  }
+
+  store.setCalendar({ ...current, connected, email });
 
   const { error } = await supabase
     .from('app_settings')
     .upsert({
       key: 'google_calendar',
-      value: { connected, email: current.email || 'navalha.barberia@gmail.com' },
+      value: { connected, email },
     }, { onConflict: 'key' });
 
   if (error) store.setCalendar(current);
@@ -95,7 +108,7 @@ export async function syncBookingToGoogle(input: {
   const { data, error } = await supabase
     .from('google_calendar_events')
     .insert({
-      professional_id: input.professionalId || 'rafael',
+      professional_id: input.professionalId || 'unknown',
       title,
       date_iso: input.dateIso,
       start_time: input.time,

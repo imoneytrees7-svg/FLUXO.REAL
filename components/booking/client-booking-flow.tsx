@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { generateDaySlots, pastAppointments } from '@/lib/booking-data';
 import { getActiveServices, subscribeServices } from '@/lib/service-store';
 import type { BookingStep, PastAppointment, BookingBarber } from '@/lib/booking-types';
+import type { Service } from '@/lib/services-data';
 import { confirmBooking } from '@/lib/booking-payment-service';
 import { getBookingStore } from '@/lib/booking-store';
 import { syncBookingToGoogle, fetchCalendarConnection } from '@/lib/google-calendar-service';
@@ -46,6 +47,9 @@ type ClientBookingFlowProps = {
   visibleBarbers: BookingBarber[];
   lockedBarbers: BookingBarber[];
   onLogout?: () => void;
+  // When provided, overrides the auth-gated service store (used on the
+  // public booking page where there is no admin session).
+  publicServices?: Service[];
 };
 
 // Inline style hooking the shop's primary color into the CSS variables consumed
@@ -93,15 +97,20 @@ export function ClientBookingFlow({
   visibleBarbers,
   lockedBarbers,
   onLogout,
+  publicServices,
 }: ClientBookingFlowProps) {
   const router = useRouter();
-  const [services, setServices] = useState(() => getActiveServices());
+  const [storeServices, setStoreServices] = useState(() => getActiveServices());
 
   useEffect(() => {
-    const unsubscribe = subscribeServices(() => setServices(getActiveServices()));
-    setServices(getActiveServices());
+    const unsubscribe = subscribeServices(() => setStoreServices(getActiveServices()));
+    setStoreServices(getActiveServices());
     return unsubscribe;
   }, []);
+
+  // Use public services when provided (public booking page), otherwise the
+  // admin service store (authenticated backoffice preview).
+  const services = publicServices ?? storeServices;
 
   const [step, setStep] = useState<BookingStep>('service');
   const [selectedServiceIdx, setSelectedServiceIdx] = useState<number | null>(null);
