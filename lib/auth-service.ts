@@ -125,13 +125,16 @@ export async function loginWithGoogle(): Promise<void> {
   if (USE_MOCK_DATA) {
     throw { message: 'Login com Google indisponível no modo demonstração.' } as AuthErrorShape;
   }
-  // Always land on the default entry route; the profile check there routes
-  // clients and admins to their own areas.
+  // The OAuth round-trip lands on /auth/callback, which exchanges the code for
+  // a session, writes the httpOnly cookies and then redirects to /login —
+  // whose effect reads the cookies and routes by role.
   const { error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
     options: {
       redirectTo:
-        typeof window !== 'undefined' ? `${window.location.origin}/login` : undefined,
+        typeof window !== 'undefined'
+          ? `${window.location.origin}/auth/callback?next=/login`
+          : undefined,
     },
   });
   if (error) throw { message: mapSupabaseError(error.message) } as AuthErrorShape;
