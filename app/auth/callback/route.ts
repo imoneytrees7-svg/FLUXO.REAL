@@ -25,8 +25,9 @@ export async function GET(request: NextRequest) {
 
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? '';
     const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '';
-    if (!supabaseUrl || !supabaseAnonKey) {
-      return fail('Variáveis NEXT_PUBLIC_SUPABASE_* ausentes neste ambiente.', 'env_missing');
+    const envProblem = diagnoseEnv(supabaseUrl, supabaseAnonKey);
+    if (envProblem) {
+      return fail(envProblem, 'env_missing');
     }
 
     let response = NextResponse.next({ request });
@@ -124,4 +125,35 @@ function productionBase(request: NextRequest): string {
   const forwardedHost = request.headers.get('x-forwarded-host');
   if (forwardedHost) return `https://${forwardedHost}`;
   return new URL(request.url).origin;
+}
+
+// "Invalid API key" almost always means URL and anon key came from different
+// Supabase projects (or the key was rotated). The anon key is a JWT whose
+// "ref" claim must match the subdomain of the URL — verify that mismatch here.
+function diagnoseEnv(url: string, anonKey: string): string | null {
+  if (!url || !anonKey) {
+    return 'Variáveis NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY ausentes na Vercel. Preencha as duas para o ambiente Production e faça o redeploy.';
+  }
+  const urlMatch = url.match(/^https:\/\/([a-z0-9]{20})\.supabase\.co\/?$/i);
+  if (!urlMatch) {
+    return `NEXT_PUBLIC_SUPABASE_URL mal formatada (${url.slice(0, 40)}...). Use https://<ref>.supabase.co sem barra final nem sufixo.`;
+  }
+  if (!anonKey.startsWith('eyJ')) {
+    return 'NEXT_PUBLIC_SUPABASE_ANON_KEY não parece uma chave JWT (deve começar com "eyJ..."). Copie novamente em Supabase → Settings → API → anon public.';
+  }
+  const urlRef = urlMatch[1];
+  try {
+    const payload = JSON.parse(Buffer.from(anonKey.split('.')[1], 'base64url').toString());
+    const keyRef = payload?.ref;
+    if (keyRef && keyRef !== urlRef) {
+      return `URL e anon key são de PROJETOS DIFERENTES: URL aponta para "${urlRef}" mas a chave pertence ao projeto "${keyRef}". A Vercel precisa das duas do MESMO projeto (${urlRef}) — corrija e faça o redeploy.`;
+    }
+    const exp = payload?.exp;
+    if (typeof exp === 'number' && exp * 1000 < Date.now()) {
+      return `A anon key está EXPIRADA (projeto "${keyRef ?? urlRef}"). Gere uma nova em Supabase → Settings → API e atualize na Vercel.`;
+    }
+  } catch {
+    return 'NEXT_PUBLIC_SUPABASE_ANON_KEY não pôde ser decodificada como JWT. Copie novamente em Supabase → Settings → API → anon public.';
+  }
+  return null;
 }
