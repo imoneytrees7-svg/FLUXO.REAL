@@ -37,8 +37,9 @@ export function AuthGate({
   useEffect(() => {
     if (!ready || !user) return;
     if (requireAdmin && !isBackofficeRole(user.role)) {
-      console.log('[gate] AuthGate — redirecionando: cargo', user.role, 'não é do painel.');
       router.replace(getRedirectPathForUser(user));
+    } else if (requireAdmin && isBackofficeRole(user.role) && user.status !== 'pending' && !user.barbershopId) {
+      router.replace('/criar-barbearia');
     }
   }, [ready, user, requireAdmin, router]);
 
@@ -58,6 +59,10 @@ export function AuthGate({
 
   if (requireAdmin && !isBackofficeRole(user.role)) {
     return <FullScreenLoader label="Redirecionando..." />;
+  }
+
+  if (requireAdmin && !user.barbershopId) {
+    return <FullScreenLoader label="Redirecionando para criação de barbearia..." />;
   }
 
   return <>{children}</>;

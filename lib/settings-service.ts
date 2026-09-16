@@ -147,12 +147,8 @@ async function loadFromDatabase(): Promise<void> {
       return;
     }
 
-    // Not authenticated as staff/owner: fall back to the single public shop
-    // (used by the booking page before login).
-    const { data, error } = await supabase.from('barbershops').select('*').limit(1);
-    if (!error && data && data.length > 0) {
-      applySettings({ ...defaultShopSettings(), ...mapShopRow(data[0] as unknown as ShopRow) });
-    }
+    // No barbershop linked to this user — keep defaults.
+    // Never fall back to an arbitrary shop (multi-tenant isolation).
   } catch {
     // database unreachable — cache/defaults remain in use
   }

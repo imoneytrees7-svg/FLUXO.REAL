@@ -322,12 +322,8 @@ export async function getMyShop(): Promise<{
 }
 
 export function getRedirectPathForUser(user: User): string {
-  const path =
-    user.role === 'client'
-      ? `/agendar/barbearia-navalha`
-      : user.status === 'pending'
-        ? '/aguardando-aprovacao'
-        : '/admin/dashboard';
-  console.log('[auth] Rota de destino para o usuário:', path, '— cargo:', user.role, 'status:', user.status);
-  return path;
+  if (user.role === 'client') return '/login';
+  if (user.status === 'pending') return '/aguardando-aprovacao';
+  if (!user.barbershopId) return '/criar-barbearia';
+  return '/admin/dashboard';
 }
