@@ -45,7 +45,25 @@ export async function GET(request: NextRequest) {
     });
 
     const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (error) return fail(`Falha ao trocar o código por sessão: ${error.message}`, 'exchange_failed');
+    if (error) {
+      // Prefetch or a double redirect can hit this route twice: the second
+      // request arrives with an already-consumed code. If the cookies from the
+      // first exchange already hold a valid session, just route the user —
+      // no error screen.
+      const codeConsumed = /already|used|expired|invalid[^ ]* code/i.test(error.message);
+      const { data: existing } = codeConsumed
+        ? await supabase.auth.getUser()
+        : { data: { user: null } };
+      if (existing.user) {
+        console.log('[oauth-callback] Código já consumido, mas sessão válida presente — roteando usuário:', existing.user.id);
+        const path = await resolveRolePath(supabase, existing.user.id);
+        const base = productionBase(request);
+        const redirect = NextResponse.redirect(`${base}${path}`);
+        response.cookies.getAll().forEach((c) => redirect.cookies.set(c));
+        return redirect;
+      }
+      return fail(`Falha ao trocar o código por sessão: ${error.message}`, 'exchange_failed');
+    }
 
     const { data, error: userError } = await supabase.auth.getUser();
     if (userError || !data.user) {
