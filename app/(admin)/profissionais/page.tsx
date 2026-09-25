@@ -33,7 +33,7 @@ import {
 import type { Barber, DaySchedule, WeekDayIndex } from '@/lib/barber-types';
 import { defaultWeekSchedule, WEEKDAY_LABELS } from '@/lib/barber-types';
 import { EmptyState } from '@/components/ui/empty-state';
-import { notifySuccess } from '@/lib/notify';
+import { notifySuccess, notifyError } from '@/lib/notify';
 import { ListRowSkeleton } from '@/components/ui/skeletons';
 import { cn } from '@/lib/utils';
 
@@ -59,10 +59,10 @@ export default function ProfessionalsPage() {
     };
   }, []);
 
-  const handleSaveForm = useCallback((values: BarberFormValues) => {
+  const handleSaveForm = useCallback(async (values: BarberFormValues) => {
     const existing = getBarbers().find((b) => b.id === values.id);
     const isEdit = Boolean(values.id) && getBarbers().some((b) => b.id === values.id);
-    upsertBarber({
+    try { await upsertBarber({
       id: values.id,
       name: values.name,
       initials: existing?.initials ?? '',
@@ -74,7 +74,10 @@ export default function ProfessionalsPage() {
       slotMinutes: existing?.slotMinutes ?? 30,
       schedule: existing?.schedule ?? defaultWeekSchedule(),
       blocks: existing?.blocks ?? [],
-    });
+    }); } catch (error) {
+      notifyError('Não foi possível salvar o profissional.', error instanceof Error ? error.message : 'Verifique seu plano.');
+      throw error;
+    }
     notifySuccess(
       isEdit ? 'Profissional atualizado!' : 'Barbeiro adicionado!',
       `${values.name.split(' ')[0]} já está ${isEdit ? 'no' : 'na'} equipe.`,
@@ -160,11 +163,15 @@ export default function ProfessionalsPage() {
               barber={barber}
               onEdit={() => setFormTarget({ mode: 'edit', barber })}
               onOpenSchedule={() => setScheduleTarget(barber)}
-              onToggleActive={() => {
-                setBarberActive(barber.id, !barber.active);
+              onToggleActive={async () => {
+                const wasActive = barber.active;
+                try { await setBarberActive(barber.id, !wasActive); } catch (error) {
+                  notifyError('Não foi possível alterar o profissional.', error instanceof Error ? error.message : 'Verifique seu plano.');
+                  return;
+                }
                 notifySuccess(
-                  barber.active ? 'Profissional desativado.' : 'Profissional ativado!',
-                  barber.active
+                  wasActive ? 'Profissional desativado.' : 'Profissional ativado!',
+                  wasActive
                     ? `${barber.name} não recebe novos agendamentos.`
                     : `${barber.name} está disponível para agendamento.`,
                 );

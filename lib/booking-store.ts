@@ -142,6 +142,7 @@ class BookingStore {
     clientPhone = '',
     commissionPct = 0,
     commissionAmount = 0,
+    publicShopId?: string,
   ): Promise<AdminAppointment> {
     const optimistic: AdminAppointment = {
       id: `temp-${Date.now()}`,
@@ -170,11 +171,11 @@ class BookingStore {
     this.notify();
 
     try {
-      const shopId = await this.resolveShopId();
+      if (USE_MOCK_DATA) return optimistic;
+      const shopId = publicShopId || await this.resolveShopId();
 
       if (!shopId) {
-        // No shop context (public flow pre-setup): keep only in-memory.
-        return optimistic;
+        throw new Error('No barbershop available for this booking.');
       }
 
       const svc = confirmation.serviceId
@@ -202,11 +203,20 @@ class BookingStore {
         is_vip: isVip,
       };
 
-      const { data, error } = await supabase
-        .from('bookings')
-        .insert(row)
-        .select(BOOKING_SELECT)
-        .maybeSingle();
+      // Public visitors may INSERT but cannot SELECT other customers' bookings.
+      // Requesting a returned row would make a successful INSERT look like a
+      // failure under RLS. The backoffice still reads its own saved row.
+      if (publicShopId) {
+        const { error } = await supabase.from('bookings').insert(row);
+        if (error) throw error;
+        const saved = { ...optimistic, status: 'agendado' as const };
+        this.appointments = this.appointments.map((a) => a.id === optimistic.id ? saved : a);
+        this.notify();
+        return saved;
+      }
+
+      const { data, error } = await supabase.from('bookings').insert(row)
+        .select(BOOKING_SELECT).maybeSingle();
 
       if (error || !data) {
         throw new Error('insert-failed');

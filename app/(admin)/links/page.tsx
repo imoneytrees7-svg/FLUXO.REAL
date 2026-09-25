@@ -12,12 +12,24 @@ import { getShopSettings, subscribeShopSettings } from '@/lib/settings-service';
 import { setProfessionalLock, renameProfessional } from '@/lib/booking-service';
 import { getBarbers, subscribeBarbers } from '@/lib/barber-service';
 import { Globe, Users, MessageSquare, Info, Crown } from 'lucide-react';
+import type { BillingState } from '@/lib/billing-plans';
 
 export default function LinksPage() {
   const [whatsappMessage, setWhatsappMessage] = useState(
     DEFAULT_WHATSAPP_MESSAGE,
   );
   const [shopSlug, setShopSlug] = useState(getShopSettings().slug || DEFAULT_SHOP_SLUG);
+  const [vipEnabled, setVipEnabled] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void fetch('/api/billing/status', { cache: 'no-store' }).then(async response => {
+      if (!response.ok || !active) return;
+      const state = await response.json() as BillingState;
+      if (active) setVipEnabled(!state.required || state.plan === 'pro' || state.plan === 'empire');
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     return subscribeShopSettings(() =>
@@ -62,13 +74,12 @@ export default function LinksPage() {
           Links de Agendamento
         </h1>
         <p className="mt-1 text-sm text-zinc-400 max-w-md">
-          O Link Universal é o padrão ativo do sistema. Ative o Link VIP por
-          profissional para trancar a agenda e atender apenas clientes fixos.
+          O Link Universal é o padrão ativo do sistema. Os links VIP estão disponíveis no Pro VIP e Empire.
         </p>
       </div>
 
       {/* Info banner */}
-      <div className="mb-6 flex items-start gap-3 rounded-xl border border-couro-600/20 bg-couro-600/5 p-4 animate-fade-in-up">
+      {vipEnabled && <div className="mb-6 flex items-start gap-3 rounded-xl border border-couro-600/20 bg-couro-600/5 p-4 animate-fade-in-up">
         <Info className="h-5 w-5 shrink-0 text-couro-300 mt-0.5" strokeWidth={1.75} />
         <div className="text-sm text-zinc-300 leading-relaxed">
           <p className="font-semibold text-couro-300 mb-1">Como funciona</p>
@@ -79,10 +90,10 @@ export default function LinksPage() {
             apenas via Link VIP, compartilhado diretamente com seus clientes fixos.
           </p>
         </div>
-      </div>
+      </div>}
 
       {/* WhatsApp message editor */}
-      <div className="mb-6 rounded-2xl border border-chumbo-700 bg-chumbo-900 p-5 animate-fade-in-up">
+      {vipEnabled && <div className="mb-6 rounded-2xl border border-chumbo-700 bg-chumbo-900 p-5 animate-fade-in-up">
         <div className="mb-3 flex items-center gap-2">
           <MessageSquare className="h-5 w-5 text-couro-300" strokeWidth={1.75} />
           <h2 className="font-display text-lg font-700 text-white">
@@ -99,7 +110,7 @@ export default function LinksPage() {
           rows={3}
           className="w-full rounded-lg border border-chumbo-700 bg-chumbo-950 px-3 py-2.5 text-sm text-zinc-200 outline-none transition-colors focus:border-couro-500 focus:ring-1 focus:ring-couro-500 resize-none"
         />
-      </div>
+      </div>}
 
       {/* Public link section */}
       <div className="mb-6">
@@ -114,7 +125,7 @@ export default function LinksPage() {
       </div>
 
       {/* Shop-wide VIP link */}
-      <div className="mb-8">
+      {vipEnabled && <div className="mb-8">
         <LinkSection
           title="Criar link para Clientes VIPs"
           description="Um único link exclusivo que destrava a agenda inteira da barbearia."
@@ -123,10 +134,10 @@ export default function LinksPage() {
         >
           <VipShopLinkCard slug={shopSlug} whatsappMessage={whatsappMessage} />
         </LinkSection>
-      </div>
+      </div>}
 
       {/* VIP links section */}
-      <div>
+      {vipEnabled ? <div>
         <LinkSection
           title="Configuração VIP por Profissional"
           description="Clique no nome para editar. Ative a chave para trancar a agenda e revelar o Link VIP individual."
@@ -143,7 +154,7 @@ export default function LinksPage() {
             />
           ))}
         </LinkSection>
-      </div>
+      </div> : <p className="rounded-xl border border-chumbo-700 bg-chumbo-900 p-5 text-sm text-zinc-300">Links VIP e clientes fixos estão disponíveis no <a href="/plano" className="font-semibold text-couro-300 underline">Pro VIP e Empire</a>.</p>}
     </AppShell>
     </OwnerGate>
   );

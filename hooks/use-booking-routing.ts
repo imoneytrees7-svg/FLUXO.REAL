@@ -21,6 +21,8 @@ import {
   isManuallyBlocked,
 } from '@/lib/barber-service';
 import { fetchGoogleEvents, type GoogleCalendarEvent } from '@/lib/google-calendar-service';
+import { supabase } from '@/lib/supabase';
+import type { Barber } from '@/lib/barber-types';
 
 const MOCK_USER_ID = 'user-001';
 
@@ -38,10 +40,14 @@ export type BookingRoutingState = {
 export function useSlotAvailability(
   daySlots: DaySlot[],
   professionalId: string | null,
+  publicBarbers?: Barber[],
+  shopId?: string,
 ): { daySlots: DaySlot[]; loading: boolean } {
   const store = getBookingStore();
   const [version, setVersion] = useState(0);
   const [googleEvents, setGoogleEvents] = useState<GoogleCalendarEvent[]>([]);
+  const [bookedSlots, setBookedSlots] = useState<Array<{ professional_id: string | null; date_iso: string; time: string }>>([]);
+  const [bookingAccessError, setBookingAccessError] = useState(false);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -55,20 +61,30 @@ export function useSlotAvailability(
     let cancelled = false;
     setLoading(true);
     (async () => {
-      const events = await fetchGoogleEvents();
+      const [events, bookings] = await Promise.all([
+        fetchGoogleEvents(),
+        shopId && daySlots.length > 0
+          ? supabase.from('bookings').select('professional_id, date_iso, time')
+              .eq('barbershop_id', shopId)
+              .gte('date_iso', daySlots[0].dateIso)
+              .lte('date_iso', daySlots[daySlots.length - 1].dateIso)
+          : Promise.resolve({ data: [], error: null }),
+      ]);
       if (!cancelled) {
         setGoogleEvents(events);
+        setBookedSlots(bookings.data ?? []);
+        setBookingAccessError(Boolean(bookings.error));
         setLoading(false);
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [version]);
+  }, [version, shopId, daySlots]);
 
   const merged = useMemo(() => {
     void version;
-    const allBarbers = getBarbers().filter((b) => b.active);
+    const allBarbers = (publicBarbers ?? getBarbers()).filter((b) => b.active);
     const candidates = professionalId
       ? allBarbers.filter((b) => b.id === professionalId)
       : allBarbers;
@@ -80,12 +96,16 @@ export function useSlotAvailability(
           candidates.some(
             (b) =>
               isWithinWorkingHours(b, day.dateIso, slot.time) &&
-              !isManuallyBlocked(b, day.dateIso, slot.time),
+              !isManuallyBlocked(b, day.dateIso, slot.time) &&
+              !bookedSlots.some((booking) =>
+                booking.professional_id === b.id && booking.date_iso === day.dateIso && booking.time === slot.time),
           );
         return {
           ...slot,
           available:
             slot.available &&
+            !loading &&
+            !bookingAccessError &&
             withinSchedule &&
             !store.getAppointments().some(
               (a) =>
@@ -104,21 +124,22 @@ export function useSlotAvailability(
         };
       }),
     }));
-  }, [daySlots, professionalId, store, version, googleEvents]);
+  }, [daySlots, professionalId, publicBarbers, store, version, googleEvents, bookedSlots, loading, bookingAccessError]);
 
   return { daySlots: merged, loading };
 }
 
-export function useBookingRouting(slug: string): BookingRoutingState {
+export function useBookingRouting(slug: string, vipAllowed = false): BookingRoutingState {
   const searchParams = useSearchParams();
 
   const parsed = useMemo(
     () => parseBookingParams(searchParams, slug),
     [searchParams, slug],
   );
-  const isVipAccess = parsed.accessType === 'vip';
+  const isVipAccess = vipAllowed && parsed.accessType === 'vip';
+  const accessType: LinkAccessType = isVipAccess ? 'vip' : 'public';
 
-  const preselectedBarber = getPreselectedBarber(parsed.professionalId);
+  const preselectedBarber = isVipAccess ? getPreselectedBarber(parsed.professionalId) : null;
 
   const [bindingsLoaded, setBindingsLoaded] = useState(false);
   const [slotsVersion, setSlotsVersion] = useState(0);
@@ -157,22 +178,22 @@ export function useBookingRouting(slug: string): BookingRoutingState {
   const availability = useMemo(() => {
     void slotsVersion;
     void bindingsLoaded;
-    const availability = getAvailableProfessionals(parsed.accessType, MOCK_USER_ID);
+    const availability = getAvailableProfessionals(accessType, MOCK_USER_ID);
     const activeIds = new Set(
       getBarbers()
         .filter((b) => b.active)
         .map((b) => b.id),
     );
     return availability.filter((a) => activeIds.has(a.barber.id));
-  }, [parsed.accessType, slotsVersion, bindingsLoaded]);
+  }, [accessType, slotsVersion, bindingsLoaded]);
 
   const visibleBarbers = availability.filter((a) => a.isAvailable).map((a) => a.barber);
   const lockedBarbers = availability.filter((a) => a.isLocked).map((a) => a.barber);
 
   return {
-    accessType: parsed.accessType,
+    accessType,
     isVipAccess,
-    professionalId: parsed.professionalId,
+    professionalId: isVipAccess ? parsed.professionalId : null,
     preselectedBarber,
     availableProfessionals: availability,
     visibleBarbers,

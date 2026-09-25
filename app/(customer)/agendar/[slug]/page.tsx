@@ -24,6 +24,8 @@ type LoadState = {
   professionals: Barber[];
   services: Service[];
   notFound: boolean;
+  bookable: boolean;
+  vipAllowed: boolean;
 };
 
 function usePublicBookingData(slug: string): LoadState {
@@ -33,6 +35,8 @@ function usePublicBookingData(slug: string): LoadState {
     professionals: [],
     services: [],
     notFound: false,
+    bookable: false,
+    vipAllowed: false,
   });
 
   useEffect(() => {
@@ -60,6 +64,8 @@ function usePublicBookingData(slug: string): LoadState {
             professionals: [],
             services: [],
             notFound: false,
+            bookable: true,
+            vipAllowed: true,
           });
         } else {
           setState({
@@ -68,16 +74,20 @@ function usePublicBookingData(slug: string): LoadState {
             professionals: [],
             services: [],
             notFound: true,
+            bookable: false,
+            vipAllowed: false,
           });
         }
         return;
       }
 
-      const [professionals, services] = await Promise.all([
+      const [professionals, services, accessResponse] = await Promise.all([
         fetchPublicProfessionals(shop.id),
         fetchPublicServices(shop.id),
+        fetch(`/api/billing/booking-access?shopId=${encodeURIComponent(shop.id)}`, { cache: 'no-store' }),
       ]);
       if (cancelled) return;
+      const access = accessResponse.ok ? await accessResponse.json() as { bookable: boolean; vip: boolean } : null;
 
       setState({
         loading: false,
@@ -85,6 +95,8 @@ function usePublicBookingData(slug: string): LoadState {
         professionals,
         services,
         notFound: false,
+        bookable: Boolean(access?.bookable),
+        vipAllowed: Boolean(access?.vip),
       });
     })();
     return () => { cancelled = true; };
@@ -96,8 +108,8 @@ function usePublicBookingData(slug: string): LoadState {
 function BookingPageContent({ slug }: { slug: string }) {
   const router = useRouter();
   const [signedIn, setSignedIn] = useState(false);
-  const routing = useBookingRouting(slug);
   const data = usePublicBookingData(slug);
+  const routing = useBookingRouting(slug, data.vipAllowed);
 
   useEffect(() => {
     let active = true;
@@ -119,7 +131,7 @@ function BookingPageContent({ slug }: { slug: string }) {
   // with the professionals fetched directly from the database.
   const visibleBarbers: BookingBarber[] = useMemo(() => {
     if (data.professionals.length === 0) {
-      return routing.visibleBarbers;
+      return data.shop?.id === 'demo' ? routing.visibleBarbers : [];
     }
     const fromDb = data.professionals.map(toBookingBarber);
     if (routing.isVipAccess) {
@@ -128,17 +140,17 @@ function BookingPageContent({ slug }: { slug: string }) {
     }
     // Universal link: only show professionals whose agenda is NOT locked
     // (onlyFixedClients = false).
-    return fromDb.filter((b) => !b.onlyFixedClients);
-  }, [data.professionals, routing.visibleBarbers, routing.isVipAccess]);
+    return fromDb.filter((b) => !data.vipAllowed || !b.onlyFixedClients);
+  }, [data.professionals, data.shop?.id, data.vipAllowed, routing.visibleBarbers, routing.isVipAccess]);
 
   const lockedBarbers: BookingBarber[] = useMemo(() => {
     if (data.professionals.length === 0) {
-      return routing.lockedBarbers;
+      return data.shop?.id === 'demo' ? routing.lockedBarbers : [];
     }
     const fromDb = data.professionals.map(toBookingBarber);
     if (routing.isVipAccess) return [];
-    return fromDb.filter((b) => b.onlyFixedClients);
-  }, [data.professionals, routing.lockedBarbers, routing.isVipAccess]);
+    return data.vipAllowed ? fromDb.filter((b) => b.onlyFixedClients) : [];
+  }, [data.professionals, data.shop?.id, data.vipAllowed, routing.lockedBarbers, routing.isVipAccess]);
 
   if (data.loading) {
     return (
@@ -168,10 +180,13 @@ function BookingPageContent({ slug }: { slug: string }) {
     );
   }
 
+  if (!data.bookable) return <div className="flex min-h-screen items-center justify-center bg-chumbo-950 px-6 text-center text-zinc-300">Esta agenda está temporariamente indisponível. Entre em contato com a barbearia.</div>;
+
   return (
     <ClientBookingFlow
       shopName={data.shop.name}
       shopTagline={data.shop.tagline}
+      publicShopId={data.shop.id === 'demo' ? undefined : data.shop.id}
       isVipAccess={routing.isVipAccess}
       preselectedBarber={routing.preselectedBarber}
       visibleBarbers={visibleBarbers}

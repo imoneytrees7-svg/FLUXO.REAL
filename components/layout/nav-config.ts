@@ -11,6 +11,7 @@ import {
   Wallet,
   HandCoins,
   Crown,
+  Building2,
   LifeBuoy,
   type LucideIcon,
 } from 'lucide-react';
@@ -37,6 +38,7 @@ export const mainNav: NavItem[] = [
   { label: 'Minhas Comissões', href: '/financeiro', icon: HandCoins, staffOnly: true },
   { label: 'Links de Agendamento', href: '/links', icon: LinkIcon, ownerOnly: true },
   { label: 'Plano', href: '/plano', icon: Crown, ownerOnly: true },
+  { label: 'Unidades', href: '/unidades', icon: Building2, ownerOnly: true },
   { label: 'Configurações', href: '/configuracoes', icon: Settings, ownerOnly: true },
 ];
 

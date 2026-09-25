@@ -36,7 +36,7 @@ type BarberFormDialogProps = {
   open: boolean;
   barber: Barber | null;
   onOpenChange: (open: boolean) => void;
-  onSave: (values: BarberFormValues) => void;
+  onSave: (values: BarberFormValues) => Promise<void>;
 };
 
 export function BarberFormDialog({ open, barber, onOpenChange, onSave }: BarberFormDialogProps) {
@@ -78,10 +78,10 @@ export function BarberFormDialog({ open, barber, onOpenChange, onSave }: BarberF
     }
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!name.trim()) return;
     setSaving(true);
-    onSave({
+    try { await onSave({
       id: barber?.id ?? `prof-${Date.now().toString(36)}`,
       name: name.trim(),
       specialty: specialty.trim() || 'Barbeiro',
@@ -90,10 +90,9 @@ export function BarberFormDialog({ open, barber, onOpenChange, onSave }: BarberF
       active,
       onlyFixedClients: vipOnly,
     });
-    setTimeout(() => {
       setSaving(false);
       onOpenChange(false);
-    }, 350);
+    } catch { setSaving(false); }
   };
 
   const [gcalConnected, setGcalConnected] = useState(false);

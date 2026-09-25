@@ -42,6 +42,7 @@ import type { LucideIcon } from 'lucide-react';
 type ClientBookingFlowProps = {
   shopName: string;
   shopTagline: string;
+  publicShopId?: string;
   isVipAccess: boolean;
   preselectedBarber: BookingBarber | null;
   visibleBarbers: BookingBarber[];
@@ -92,6 +93,7 @@ const steps: { id: BookingStep; label: string; icon: LucideIcon }[] = [
 export function ClientBookingFlow({
   shopName,
   shopTagline,
+  publicShopId,
   isVipAccess,
   preselectedBarber,
   visibleBarbers,
@@ -203,6 +205,7 @@ export function ClientBookingFlow({
         clientPhone.trim(),
         commissionPct,
         commissionAmount,
+        publicShopId,
       );
 
       if (isVipAccess && preselectedBarber) {
