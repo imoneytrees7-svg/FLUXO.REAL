@@ -170,14 +170,12 @@ function BookingPageContent({ slug }: { slug: string }) {
 
   return (
     <ClientBookingFlow
-      shopId={data.shop.id}
       shopName={data.shop.name}
       shopTagline={data.shop.tagline}
       isVipAccess={routing.isVipAccess}
       preselectedBarber={routing.preselectedBarber}
       visibleBarbers={visibleBarbers}
       lockedBarbers={lockedBarbers}
-      publicBarbers={data.professionals}
       publicServices={data.services.length > 0 ? data.services : undefined}
       onLogout={signedIn ? handleSignOut : undefined}
     />
