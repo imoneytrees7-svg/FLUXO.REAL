@@ -7,11 +7,21 @@ export function resolvePostLoginPath(
   user: Pick<User, 'role' | 'status' | 'barbershopId'>,
   redirectTo?: string | null,
 ): string {
-  if (redirectTo) return redirectTo;
-  if (user.role === 'client') return `/agendar/${DEFAULT_SHOP_SLUG_FALLBACK}`;
+  // Never let a requested destination override the account's access area.
+  const safeRedirect = redirectTo?.startsWith('/') && !redirectTo.startsWith('//')
+    ? redirectTo
+    : null;
+  if (user.role === 'client') {
+    return safeRedirect?.startsWith('/agendar/')
+      ? safeRedirect
+      : `/agendar/${DEFAULT_SHOP_SLUG_FALLBACK}`;
+  }
   if (user.status === 'pending') return '/aguardando-aprovacao';
   if (!user.barbershopId) return '/criar-barbearia';
-  return '/admin/dashboard';
+  return safeRedirect && !safeRedirect.startsWith('/agendar/')
+    && safeRedirect !== '/login' && safeRedirect !== '/entrar'
+    ? safeRedirect
+    : '/admin/dashboard';
 }
 
 export function resolvePostLoginPathByRole(

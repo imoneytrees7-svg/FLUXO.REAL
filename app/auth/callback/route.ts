@@ -10,6 +10,15 @@ import { resolvePostLoginPathByRole } from '@/lib/post-login-routing';
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const code = searchParams.get('code');
+  const signupIntent = request.cookies.get('fluxo-real-oauth-signup')?.value ?? null;
+
+  const clearSignupIntent = (response: NextResponse) => {
+    response.cookies.set('fluxo-real-oauth-signup', '', {
+      path: '/auth/callback',
+      maxAge: 0,
+    });
+    return response;
+  };
 
   const fail = (reason: string, code?: string, detail?: string) => {
     console.error('[oauth-callback]', reason);
@@ -17,7 +26,7 @@ export async function GET(request: NextRequest) {
     url.searchParams.set('error', 'oauth');
     if (code) url.searchParams.set('reason', code);
     if (detail) url.searchParams.set('detail', detail);
-    return NextResponse.redirect(url);
+    return clearSignupIntent(NextResponse.redirect(url));
   };
 
   try {
@@ -58,11 +67,11 @@ export async function GET(request: NextRequest) {
         : { data: { user: null } };
       if (existing.user) {
         console.log('[oauth-callback] Código já consumido, mas sessão válida presente — roteando usuário:', existing.user.id);
-        const path = await resolveRolePath(supabase, existing.user.id);
+        const path = await resolveRolePath(supabase, existing.user.id, signupIntent);
         const base = productionBase(request);
         const redirect = NextResponse.redirect(`${base}${path}`);
         response.cookies.getAll().forEach((c) => redirect.cookies.set(c));
-        return redirect;
+        return clearSignupIntent(redirect);
       }
       return fail(
         `exchange_failed: ${error.message} (code=${(error as { code?: string }).code ?? 'n/a'})`,
@@ -77,7 +86,7 @@ export async function GET(request: NextRequest) {
     }
     console.log('[oauth-callback] Sessão estabelecida para:', data.user.id);
 
-    const path = await resolveRolePath(supabase, data.user.id);
+    const path = await resolveRolePath(supabase, data.user.id, signupIntent);
     const base = productionBase(request);
 
     // The redirect must carry the SAME cookies the exchange wrote — building a
@@ -85,7 +94,7 @@ export async function GET(request: NextRequest) {
     // prevents: "sessão pode ter expirado" right after a successful login).
     const redirect = NextResponse.redirect(`${base}${path}`);
     response.cookies.getAll().forEach((c) => redirect.cookies.set(c));
-    return redirect;
+    return clearSignupIntent(redirect);
   } catch (err) {
     return fail(`Exceção inesperada no callback: ${String(err)}`, 'unexpected');
   }
@@ -97,6 +106,7 @@ export async function GET(request: NextRequest) {
 async function resolveRolePath(
   supabase: SupabaseClient,
   userId: string,
+  signupIntent: string | null,
 ): Promise<string> {
   const { data, error } = await supabase
     .from('profiles')
@@ -110,6 +120,12 @@ async function resolveRolePath(
   if (!data) {
     console.warn('[oauth-callback] Perfil não encontrado para', userId, '— caindo para /criar-barbearia.');
     return '/criar-barbearia';
+  }
+  // Supabase's OAuth provider does not receive the signup form's selected role.
+  // A new Google user therefore starts as a client. An explicit owner signup
+  // must reach onboarding, where creating the shop persists the owner role.
+  if (signupIntent === 'owner' && data.role === 'client' && !data.barbershop_id) {
+    return '/criar-barbearia?signup=owner';
   }
   return resolvePostLoginPathByRole(
     (data.role as 'owner' | 'staff' | 'client') ?? 'client',

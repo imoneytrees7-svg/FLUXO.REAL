@@ -1,6 +1,7 @@
 'use client';
 
 import { Suspense, useEffect, useState, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
 import { useBookingRouting } from '@/hooks/use-booking-routing';
 import { ClientBookingFlow } from '@/components/booking/client-booking-flow';
 import { getShopBySlug, isDemoShop } from '@/lib/link-service';
@@ -15,6 +16,7 @@ import type { Barber } from '@/lib/barber-types';
 import type { BookingBarber } from '@/lib/booking-types';
 import type { Service } from '@/lib/services-data';
 import { Frown, Loader2 } from 'lucide-react';
+import { getSessionUser, signOutUser } from '@/lib/auth-service';
 
 type LoadState = {
   loading: boolean;
@@ -92,8 +94,24 @@ function usePublicBookingData(slug: string): LoadState {
 }
 
 function BookingPageContent({ slug }: { slug: string }) {
+  const router = useRouter();
+  const [signedIn, setSignedIn] = useState(false);
   const routing = useBookingRouting(slug);
   const data = usePublicBookingData(slug);
+
+  useEffect(() => {
+    let active = true;
+    void getSessionUser().then((user) => {
+      if (active) setSignedIn(Boolean(user));
+    });
+    return () => { active = false; };
+  }, []);
+
+  const handleSignOut = async () => {
+    await signOutUser();
+    router.replace('/login');
+    router.refresh();
+  };
 
   // Merge database professionals into the booking routing results.
   // The routing hook reads from the admin barber-service store (which is
@@ -152,13 +170,16 @@ function BookingPageContent({ slug }: { slug: string }) {
 
   return (
     <ClientBookingFlow
+      shopId={data.shop.id}
       shopName={data.shop.name}
       shopTagline={data.shop.tagline}
       isVipAccess={routing.isVipAccess}
       preselectedBarber={routing.preselectedBarber}
       visibleBarbers={visibleBarbers}
       lockedBarbers={lockedBarbers}
+      publicBarbers={data.professionals}
       publicServices={data.services.length > 0 ? data.services : undefined}
+      onLogout={signedIn ? handleSignOut : undefined}
     />
   );
 }

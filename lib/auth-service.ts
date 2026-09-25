@@ -121,13 +121,18 @@ export async function loginWithEmail(
   return user;
 }
 
-export async function loginWithGoogle(): Promise<void> {
+export async function loginWithGoogle(signupRole?: 'owner' | 'client'): Promise<void> {
   if (USE_MOCK_DATA) {
     throw { message: 'Login com Google indisponível no modo demonstração.' } as AuthErrorShape;
   }
   // The OAuth round-trip lands on /auth/callback, which exchanges the code for
   // a session, resolves the profile's role server-side and redirects straight
   // to the user's area (client booking page or the admin dashboard).
+  // Keep the OAuth redirect URL unchanged so Supabase's exact allow-list entry
+  // still works. This short-lived cookie carries signup intent to the callback.
+  if (typeof window !== 'undefined') {
+    document.cookie = `fluxo-real-oauth-signup=${signupRole ?? 'login'}; Path=/auth/callback; Max-Age=600; SameSite=Lax${window.location.protocol === 'https:' ? '; Secure' : ''}`;
+  }
   const redirectTo =
     typeof window !== 'undefined'
       ? `${window.location.origin}/auth/callback`
@@ -138,6 +143,9 @@ export async function loginWithGoogle(): Promise<void> {
     options: { redirectTo },
   });
   if (error) {
+    if (typeof window !== 'undefined') {
+      document.cookie = 'fluxo-real-oauth-signup=; Path=/auth/callback; Max-Age=0';
+    }
     console.error('[auth] Google Auth Error:', JSON.stringify(error, null, 2));
     throw { message: mapSupabaseError(error.message) } as AuthErrorShape;
   }
@@ -322,7 +330,7 @@ export async function getMyShop(): Promise<{
 }
 
 export function getRedirectPathForUser(user: User): string {
-  if (user.role === 'client') return '/login';
+  if (user.role === 'client') return '/agendar/barbearia-navalha';
   if (user.status === 'pending') return '/aguardando-aprovacao';
   if (!user.barbershopId) return '/criar-barbearia';
   return '/admin/dashboard';

@@ -18,12 +18,13 @@ export default function CriarBarbeariaPage() {
   const [error, setError] = useState('');
 
   useEffect(() => {
+    const ownerSignup = new URLSearchParams(window.location.search).get('signup') === 'owner';
     void getSessionUser().then((u) => {
       if (!u) {
         router.replace('/login');
         return;
       }
-      if (u.role === 'client') {
+      if (u.role === 'client' && !ownerSignup) {
         router.replace('/agendar/barbearia-navalha');
         return;
       }

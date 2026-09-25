@@ -36,7 +36,9 @@ export function AuthGate({
 
   useEffect(() => {
     if (!ready || !user) return;
-    if (requireAdmin && !isBackofficeRole(user.role)) {
+    if (requireAdmin && user.status === 'pending' && isBackofficeRole(user.role)) {
+      router.replace('/aguardando-aprovacao');
+    } else if (requireAdmin && !isBackofficeRole(user.role)) {
       router.replace(getRedirectPathForUser(user));
     } else if (requireAdmin && isBackofficeRole(user.role) && user.status !== 'pending' && !user.barbershopId) {
       router.replace('/criar-barbearia');

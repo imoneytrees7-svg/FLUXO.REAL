@@ -69,7 +69,7 @@ export function UnifiedLogin({
     setInfo('');
     setGoogleLoading(true);
     try {
-      await loginWithGoogle();
+      await loginWithGoogle(tab === 'signup' ? accountType : undefined);
     } catch (err) {
       const shape = err as { message?: string };
       setError(shape?.message || 'Não foi possível iniciar o login com Google.');
