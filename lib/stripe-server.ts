@@ -26,3 +26,16 @@ export function planForPrice(price: string): BillingPlan | null {
 }
 
 export const appOrigin = () => process.env.APP_ORIGIN || 'https://fluxoreal.net.br';
+
+export function isBillingOrigin(origin: string | null): boolean {
+  if (!origin) return false;
+  try {
+    const expected = new URL(appOrigin());
+    const incoming = new URL(origin);
+    const baseHost = expected.hostname.replace(/^www\./, '');
+    return incoming.protocol === expected.protocol && incoming.port === expected.port &&
+      (incoming.hostname === baseHost || incoming.hostname === `www.${baseHost}`);
+  } catch {
+    return false;
+  }
+}

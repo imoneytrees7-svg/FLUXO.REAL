@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticatedOwner, billingDatabase, billingEnabled } from '@/lib/billing-server';
 import { isBillingPlan, isPaidStatus } from '@/lib/billing-plans';
-import { appOrigin, priceForPlan, stripeClient } from '@/lib/stripe-server';
+import { appOrigin, isBillingOrigin, priceForPlan, stripeClient } from '@/lib/stripe-server';
 
 export const runtime = 'nodejs';
 
 export async function POST(request: NextRequest) {
   if (!billingEnabled()) return NextResponse.json({ error: 'Checkout em preparação.' }, { status: 503 });
-  if (request.headers.get('origin') !== appOrigin()) return NextResponse.json({ error: 'Origem inválida.' }, { status: 403 });
+  if (!isBillingOrigin(request.headers.get('origin'))) return NextResponse.json({ error: 'Origem inválida.' }, { status: 403 });
   const owner = await authenticatedOwner();
   if (!owner) return NextResponse.json({ error: 'Entre com a conta proprietária.' }, { status: 401 });
 
