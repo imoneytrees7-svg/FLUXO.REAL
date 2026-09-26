@@ -204,7 +204,6 @@ export function ClientBookingFlow({
         clientPhone.trim(),
         commissionPct,
         commissionAmount,
-        publicShopId,
       );
 
       if (isVipAccess && preselectedBarber) {
