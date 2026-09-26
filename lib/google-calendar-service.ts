@@ -61,16 +61,11 @@ export async function fetchGoogleEvents(): Promise<GoogleCalendarEvent[]> {
 }
 
 export async function fetchCalendarConnection(): Promise<GoogleCalendarConnection> {
-  const { data } = await supabase
-    .from('app_settings')
-    .select('value')
-    .eq('key', 'google_calendar')
-    .maybeSingle();
-
-  const value = (data?.value ?? {}) as Partial<GoogleCalendarConnection>;
+  // A legacy app_settings flag does not authorize the Google Calendar API.
+  // Only the future server-side OAuth connection may report this as connected.
   return {
-    connected: value.connected ?? false,
-    email: value.email ?? '',
+    connected: false,
+    email: '',
   };
 }
 

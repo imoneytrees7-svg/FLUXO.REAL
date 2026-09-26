@@ -8,7 +8,6 @@ import type { BookingStep, PastAppointment, BookingBarber } from '@/lib/booking-
 import type { Service } from '@/lib/services-data';
 import { confirmBooking } from '@/lib/booking-payment-service';
 import { getBookingStore } from '@/lib/booking-store';
-import { syncBookingToGoogle, fetchCalendarConnection } from '@/lib/google-calendar-service';
 import { bindFixedClient, isSlotBlocked } from '@/lib/booking-service';
 import { resolveCommissionForService } from '@/lib/financial-service';
 import { useSlotAvailability } from '@/hooks/use-booking-routing';
@@ -42,6 +41,7 @@ import type { LucideIcon } from 'lucide-react';
 type ClientBookingFlowProps = {
   shopName: string;
   shopTagline: string;
+  publicShopId?: string;
   isVipAccess: boolean;
   preselectedBarber: BookingBarber | null;
   visibleBarbers: BookingBarber[];
@@ -92,6 +92,7 @@ const steps: { id: BookingStep; label: string; icon: LucideIcon }[] = [
 export function ClientBookingFlow({
   shopName,
   shopTagline,
+  publicShopId,
   isVipAccess,
   preselectedBarber,
   visibleBarbers,
@@ -196,7 +197,7 @@ export function ClientBookingFlow({
       const commissionPct = commission?.pct ?? 0;
       const commissionAmount = commission ? commission.amount(selectedService.price) : 0;
 
-      const savedBooking = await getBookingStore().addBooking(
+      await getBookingStore().addBooking(
         confirmation,
         clientName.trim(),
         isVipAccess,
@@ -209,27 +210,11 @@ export function ClientBookingFlow({
         bindFixedClient(MOCK_USER_ID, preselectedBarber.id);
       }
 
-      const calendar = await fetchCalendarConnection();
-      let syncedToCalendar = false;
-      if (calendar.connected) {
-        const eventId = await syncBookingToGoogle({
-          professionalId: barberId ?? 'rafael',
-          clientName: clientName.trim(),
-          clientPhone: clientPhone.trim(),
-          serviceTitle: confirmation.serviceTitle,
-          dateIso,
-          time: confirmation.time,
-        });
-        syncedToCalendar = Boolean(eventId);
-      }
-
       setConfirming(false);
       setConfirmed(true);
       notifySuccess(
         'Agendamento realizado com sucesso!',
-        syncedToCalendar
-          ? 'Sincronizado com o Google Agenda.'
-          : `Esperamos você em ${confirmation.dateIso.split('-').reverse().join('/')} às ${confirmation.time}.`,
+        `Esperamos você em ${confirmation.dateIso.split('-').reverse().join('/')} às ${confirmation.time}.`,
       );
     } catch {
       setContactError('Não foi possível concluir o agendamento. Tente novamente.');

@@ -36,7 +36,7 @@ type BarberFormDialogProps = {
   open: boolean;
   barber: Barber | null;
   onOpenChange: (open: boolean) => void;
-  onSave: (values: BarberFormValues) => void;
+  onSave: (values: BarberFormValues) => void | Promise<void>;
 };
 
 export function BarberFormDialog({ open, barber, onOpenChange, onSave }: BarberFormDialogProps) {
@@ -59,7 +59,6 @@ export function BarberFormDialog({ open, barber, onOpenChange, onSave }: BarberF
     setPhotoUrl(barber?.photoUrl ?? '');
     setActive(barber?.active ?? true);
     setVipOnly(barber?.onlyFixedClients ?? false);
-    setGcalConnected(false);
   }, [open, barber]);
 
   const handleFile = async (file: File | undefined) => {
@@ -78,10 +77,10 @@ export function BarberFormDialog({ open, barber, onOpenChange, onSave }: BarberF
     }
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!name.trim()) return;
     setSaving(true);
-    onSave({
+    try { await onSave({
       id: barber?.id ?? `prof-${Date.now().toString(36)}`,
       name: name.trim(),
       specialty: specialty.trim() || 'Barbeiro',
@@ -90,13 +89,10 @@ export function BarberFormDialog({ open, barber, onOpenChange, onSave }: BarberF
       active,
       onlyFixedClients: vipOnly,
     });
-    setTimeout(() => {
       setSaving(false);
       onOpenChange(false);
-    }, 350);
+    } catch { setSaving(false); }
   };
-
-  const [gcalConnected, setGcalConnected] = useState(false);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -238,63 +234,20 @@ export function BarberFormDialog({ open, barber, onOpenChange, onSave }: BarberF
           </button>
         </div>
 
-        {/* Google Calendar per-barber integration */}
+        {/* Each professional will need to grant Google Calendar access via OAuth. */}
         <div className="mt-4 flex items-center justify-between rounded-xl border border-chumbo-700 bg-chumbo-900 p-3">
           <div className="flex min-w-0 items-center gap-2.5">
-            <div
-              className={cn(
-                'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg',
-                gcalConnected ? 'bg-emerald-500/15' : 'bg-chumbo-800',
-              )}
-            >
-              <CalendarCheck
-                className={cn('h-4.5 w-4.5 h-5 w-5', gcalConnected ? 'text-emerald-400' : 'text-zinc-500')}
-                strokeWidth={1.75}
-              />
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-chumbo-800">
+              <CalendarCheck className="h-5 w-5 text-zinc-500" strokeWidth={1.75} />
             </div>
             <div className="min-w-0">
-              <p className="flex items-center gap-1.5 text-xs font-semibold text-zinc-200">
-                Google Agenda
-                {gcalConnected && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[9px] font-bold uppercase text-emerald-400">
-                    <span className="relative flex h-1.5 w-1.5">
-                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
-                      <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                    </span>
-                    Conectado e Sincronizado
-                  </span>
-                )}
-              </p>
+              <p className="text-xs font-semibold text-zinc-200">Google Agenda</p>
               <p className="truncate text-[11px] text-zinc-500">
-                {gcalConnected
-                  ? 'Os agendamentos deste profissional são enviados ao calendário.'
-                  : 'Ative para sincronizar a agenda dele com o Google.'}
+                Cada profissional poderá autorizar sua própria conta Google.
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              const next = !gcalConnected;
-              setGcalConnected(next);
-              notifySuccess(
-                next
-                  ? 'Google Agenda Conectado e Sincronizado!'
-                  : 'Google Agenda desconectado.',
-                next
-                  ? `A agenda de ${name.trim() || 'barbeiro'} será sincronizada.`
-                  : 'A sincronização foi pausada.',
-              );
-            }}
-            className={cn(
-              'shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition-colors',
-              gcalConnected
-                ? 'border border-chumbo-700 text-zinc-400 hover:bg-chumbo-800'
-                : 'bg-couro-600 text-white hover:bg-couro-500',
-            )}
-          >
-            {gcalConnected ? 'Desconectar' : 'Conectar'}
-          </button>
+          <span className="shrink-0 rounded-lg border border-chumbo-700 px-3 py-2 text-xs font-semibold text-zinc-400">Em preparação</span>
         </div>
       </DialogContent>
     </Dialog>
