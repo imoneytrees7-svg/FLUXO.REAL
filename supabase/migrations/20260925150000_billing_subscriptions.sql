@@ -1,5 +1,5 @@
--- Apply only after the Stripe prices, webhook and Vercel secrets are configured.
--- Existing barbershops keep their current access. New shops require a paid plan.
+-- Prepare billing storage before Stripe is configured. Subscription enforcement
+-- stays off by default for existing and new shops until checkout is validated.
 DO $$ BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM information_schema.columns
@@ -7,8 +7,7 @@ DO $$ BEGIN
       AND column_name = 'billing_required'
   ) THEN
     ALTER TABLE public.barbershops
-      ADD COLUMN billing_required boolean NOT NULL DEFAULT true;
-    UPDATE public.barbershops SET billing_required = false;
+      ADD COLUMN billing_required boolean NOT NULL DEFAULT false;
   END IF;
 END $$;
 
