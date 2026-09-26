@@ -20,6 +20,7 @@ const PROTECTED_PREFIXES = [
   '/marketing',
   '/plano',
   '/configuracoes',
+  '/minha-agenda',
   '/fila-de-espera',
   '/criar-barbearia',
   '/aguardando-aprovacao',

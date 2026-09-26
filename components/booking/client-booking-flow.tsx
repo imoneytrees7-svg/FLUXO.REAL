@@ -6,6 +6,7 @@ import { generateDaySlots, pastAppointments } from '@/lib/booking-data';
 import { getActiveServices, subscribeServices } from '@/lib/service-store';
 import type { BookingStep, PastAppointment, BookingBarber } from '@/lib/booking-types';
 import type { Service } from '@/lib/services-data';
+import type { Barber } from '@/lib/barber-types';
 import { confirmBooking } from '@/lib/booking-payment-service';
 import { getBookingStore } from '@/lib/booking-store';
 import { bindFixedClient, isSlotBlocked } from '@/lib/booking-service';
@@ -42,6 +43,7 @@ type ClientBookingFlowProps = {
   shopName: string;
   shopTagline: string;
   publicShopId?: string;
+  publicBarbers?: Barber[];
   isVipAccess: boolean;
   preselectedBarber: BookingBarber | null;
   visibleBarbers: BookingBarber[];
@@ -93,6 +95,7 @@ export function ClientBookingFlow({
   shopName,
   shopTagline,
   publicShopId,
+  publicBarbers,
   isVipAccess,
   preselectedBarber,
   visibleBarbers,
@@ -118,6 +121,9 @@ export function ClientBookingFlow({
   const [selectedBarberId, setSelectedBarberId] = useState<string | null>(
     preselectedBarber?.id ?? null,
   );
+  useEffect(() => {
+    if (preselectedBarber?.id) setSelectedBarberId(preselectedBarber.id);
+  }, [preselectedBarber?.id]);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
   const [showHistory, setShowHistory] = useState(false);
@@ -135,6 +141,9 @@ export function ClientBookingFlow({
   const daySlotsResult = useSlotAvailability(
     useMemo(() => generateDaySlots(), []),
     selectedBarber?.id ?? preselectedBarber?.id ?? null,
+    publicShopId,
+    publicBarbers,
+    selectedService?.durationMinutes ?? 30,
   );
   const daySlots = daySlotsResult.daySlots;
   const currentStepIdx = steps.findIndex((s) => s.id === step);
@@ -171,7 +180,7 @@ export function ClientBookingFlow({
       const dateIso = selectedDay?.dateIso ?? '';
 
       const barberId = selectedBarber?.id ?? preselectedBarber?.id ?? null;
-      if (barberId) {
+      if (barberId && !publicShopId) {
         const blocked = await isSlotBlocked(barberId, dateIso, selectedTime ?? '');
         if (blocked) {
           setContactError('Este horário acabou de ser reservado. Escolha outro.');
@@ -180,7 +189,7 @@ export function ClientBookingFlow({
         }
       }
 
-      const confirmation = confirmBooking({
+      const confirmationData = {
         serviceId: selectedService.id,
         serviceTitle: selectedService.title,
         barberId,
@@ -191,22 +200,41 @@ export function ClientBookingFlow({
         price: selectedService.price,
         deposit: 0,
         paymentMethod: 'local',
-      });
+      };
 
-      const commission = resolveCommissionForService(selectedService.id);
-      const commissionPct = commission?.pct ?? 0;
-      const commissionAmount = commission ? commission.amount(selectedService.price) : 0;
+      if (publicShopId) {
+        const response = await fetch('/api/booking/confirm', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            shopId: publicShopId,
+            serviceId: selectedService.id,
+            professionalId: barberId,
+            dateIso,
+            time: selectedTime,
+            clientName: clientName.trim(),
+            clientPhone: clientPhone.trim(),
+            isVip: isVipAccess,
+          }),
+        });
+        if (!response.ok) {
+          const result = await response.json().catch(() => null);
+          throw new Error(result?.error || 'Não foi possível concluir o agendamento.');
+        }
+      } else {
+        const commission = resolveCommissionForService(selectedService.id);
+        const confirmation = confirmBooking(confirmationData);
+        await getBookingStore().addBooking(
+          confirmation,
+          clientName.trim(),
+          isVipAccess,
+          clientPhone.trim(),
+          commission?.pct ?? 0,
+          commission ? commission.amount(selectedService.price) : 0,
+        );
+      }
 
-      await getBookingStore().addBooking(
-        confirmation,
-        clientName.trim(),
-        isVipAccess,
-        clientPhone.trim(),
-        commissionPct,
-        commissionAmount,
-      );
-
-      if (isVipAccess && preselectedBarber) {
+      if (!publicShopId && isVipAccess && preselectedBarber) {
         bindFixedClient(MOCK_USER_ID, preselectedBarber.id);
       }
 
@@ -214,12 +242,12 @@ export function ClientBookingFlow({
       setConfirmed(true);
       notifySuccess(
         'Agendamento realizado com sucesso!',
-        `Esperamos você em ${confirmation.dateIso.split('-').reverse().join('/')} às ${confirmation.time}.`,
+        `Esperamos você em ${dateIso.split('-').reverse().join('/')} às ${selectedTime}.`,
       );
-    } catch {
-      setContactError('Não foi possível concluir o agendamento. Tente novamente.');
+    } catch (error) {
+      setContactError(error instanceof Error ? error.message : 'Não foi possível concluir o agendamento.');
       setConfirming(false);
-      notifyError('Erro no agendamento', 'Não foi possível concluir. Tente novamente.');
+      notifyError('Erro no agendamento', error instanceof Error ? error.message : 'Não foi possível concluir.');
     }
   };
 
@@ -688,6 +716,8 @@ export function ClientBookingFlow({
             {selectedDate && (
               <div className="animate-fade-in-up">
                 <p className="mb-3 text-sm font-semibold text-zinc-300">Horários disponíveis</p>
+                {daySlotsResult.loading && <p className="mb-3 text-sm text-zinc-400">Consultando agendas...</p>}
+                {daySlotsResult.error && <p className="mb-3 text-sm text-red-400">Não foi possível consultar as agendas. Atualize a página para tentar novamente.</p>}
                 <div className="grid grid-cols-4 gap-2">
                   {daySlots
                     .find((d) => d.date === selectedDate)

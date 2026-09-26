@@ -1,7 +1,7 @@
 'use client';
 
 import { Suspense, useEffect, useState, useMemo } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useBookingRouting } from '@/hooks/use-booking-routing';
 import { ClientBookingFlow } from '@/components/booking/client-booking-flow';
 import { getShopBySlug, isDemoShop } from '@/lib/link-service';
@@ -95,9 +95,13 @@ function usePublicBookingData(slug: string): LoadState {
 
 function BookingPageContent({ slug }: { slug: string }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [signedIn, setSignedIn] = useState(false);
   const routing = useBookingRouting(slug);
   const data = usePublicBookingData(slug);
+  const vipId = searchParams?.get('vip');
+  const publicVipBarber = data.professionals.find((barber) => barber.id === vipId);
+  const isVipAccess = Boolean(publicVipBarber) || routing.isVipAccess || searchParams?.get('access') === 'vip';
 
   useEffect(() => {
     let active = true;
@@ -118,27 +122,27 @@ function BookingPageContent({ slug }: { slug: string }) {
   // auth-gated), so on the public page it may come back empty. We augment it
   // with the professionals fetched directly from the database.
   const visibleBarbers: BookingBarber[] = useMemo(() => {
-    if (data.professionals.length === 0) {
+    if (data.shop?.id === 'demo') {
       return routing.visibleBarbers;
     }
     const fromDb = data.professionals.map(toBookingBarber);
-    if (routing.isVipAccess) {
+    if (isVipAccess) {
       // VIP sees everyone, including locked professionals.
       return fromDb;
     }
     // Universal link: only show professionals whose agenda is NOT locked
     // (onlyFixedClients = false).
     return fromDb.filter((b) => !b.onlyFixedClients);
-  }, [data.professionals, routing.visibleBarbers, routing.isVipAccess]);
+  }, [data.professionals, data.shop?.id, routing.visibleBarbers, isVipAccess]);
 
   const lockedBarbers: BookingBarber[] = useMemo(() => {
-    if (data.professionals.length === 0) {
+    if (data.shop?.id === 'demo') {
       return routing.lockedBarbers;
     }
     const fromDb = data.professionals.map(toBookingBarber);
-    if (routing.isVipAccess) return [];
+    if (isVipAccess) return [];
     return fromDb.filter((b) => b.onlyFixedClients);
-  }, [data.professionals, routing.lockedBarbers, routing.isVipAccess]);
+  }, [data.professionals, data.shop?.id, routing.lockedBarbers, isVipAccess]);
 
   if (data.loading) {
     return (
@@ -170,13 +174,15 @@ function BookingPageContent({ slug }: { slug: string }) {
 
   return (
     <ClientBookingFlow
+      publicShopId={data.shop.id === 'demo' ? undefined : data.shop.id}
+      publicBarbers={data.professionals}
       shopName={data.shop.name}
       shopTagline={data.shop.tagline}
-      isVipAccess={routing.isVipAccess}
-      preselectedBarber={routing.preselectedBarber}
+      isVipAccess={isVipAccess}
+      preselectedBarber={publicVipBarber ? toBookingBarber(publicVipBarber) : routing.preselectedBarber}
       visibleBarbers={visibleBarbers}
       lockedBarbers={lockedBarbers}
-      publicServices={data.services.length > 0 ? data.services : undefined}
+      publicServices={data.shop.id === 'demo' ? undefined : data.services}
       onLogout={signedIn ? handleSignOut : undefined}
     />
   );

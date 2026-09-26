@@ -12,6 +12,7 @@ import {
 import type { ProfessionalAvailability } from '@/lib/booking-service';
 import type { LinkAccessType } from '@/lib/link-types';
 import type { BookingBarber, DaySlot } from '@/lib/booking-types';
+import type { Barber } from '@/lib/barber-types';
 import { getBookingStore } from '@/lib/booking-store';
 import {
   getBarbers,
@@ -38,20 +39,30 @@ export type BookingRoutingState = {
 export function useSlotAvailability(
   daySlots: DaySlot[],
   professionalId: string | null,
-): { daySlots: DaySlot[]; loading: boolean } {
+  publicShopId?: string,
+  publicBarbers?: Barber[],
+  serviceDuration = 30,
+): { daySlots: DaySlot[]; loading: boolean; error: boolean } {
   const store = getBookingStore();
   const [version, setVersion] = useState(0);
   const [googleEvents, setGoogleEvents] = useState<GoogleCalendarEvent[]>([]);
+  const [publicBusy, setPublicBusy] = useState<Record<string, Array<{ start: string; end: string }>> | null>(null);
+  const [error, setError] = useState(false);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
+    if (publicShopId) return;
     const unsubscribe = store.subscribe(() => setVersion((v) => v + 1));
     return unsubscribe;
-  }, [store]);
-
-  useEffect(() => subscribeBarbers(() => setVersion((v) => v + 1)), []);
+  }, [store, publicShopId]);
 
   useEffect(() => {
+    if (publicShopId) return;
+    return subscribeBarbers(() => setVersion((v) => v + 1));
+  }, [publicShopId]);
+
+  useEffect(() => {
+    if (publicShopId) return;
     let cancelled = false;
     setLoading(true);
     (async () => {
@@ -64,49 +75,74 @@ export function useSlotAvailability(
     return () => {
       cancelled = true;
     };
-  }, [version]);
+  }, [version, publicShopId]);
+
+  useEffect(() => {
+    if (!publicShopId || daySlots.length === 0) return;
+    let cancelled = false;
+    setLoading(true);
+    setPublicBusy(null);
+    setError(false);
+    const query = new URLSearchParams({
+      shopId: publicShopId, from: daySlots[0].dateIso, to: daySlots[daySlots.length - 1].dateIso,
+    });
+    fetch(`/api/booking/availability?${query}`, { cache: 'no-store' })
+      .then(async (response) => {
+        if (!response.ok) throw new Error('Não foi possível carregar os horários.');
+        return response.json() as Promise<{ busy: Record<string, Array<{ start: string; end: string }>> }>;
+      })
+      .then((result) => { if (!cancelled) setPublicBusy(result.busy); })
+      .catch(() => { if (!cancelled) setError(true); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [publicShopId, daySlots]);
 
   const merged = useMemo(() => {
     void version;
-    const allBarbers = getBarbers().filter((b) => b.active);
+    const allBarbers = (publicShopId ? publicBarbers ?? [] : getBarbers()).filter((b) => b.active);
     const candidates = professionalId
       ? allBarbers.filter((b) => b.id === professionalId)
       : allBarbers;
     return daySlots.map((day) => ({
       ...day,
       slots: day.slots.map((slot) => {
+        const from = Date.parse(`${day.dateIso}T${slot.time}:00-03:00`);
+        const until = from + serviceDuration * 60_000;
         const withinSchedule =
           candidates.length > 0 &&
           candidates.some(
             (b) =>
-              isWithinWorkingHours(b, day.dateIso, slot.time) &&
-              !isManuallyBlocked(b, day.dateIso, slot.time),
+              isWithinWorkingHours(b, day.dateIso, slot.time, serviceDuration) &&
+              !isManuallyBlocked(b, day.dateIso, slot.time, serviceDuration) &&
+              (!publicShopId || (publicBusy !== null && !error &&
+                !(publicBusy[b.id] ?? []).some((busy) =>
+                  Date.parse(busy.start) < until && Date.parse(busy.end) > from))),
           );
         return {
           ...slot,
           available:
             slot.available &&
             withinSchedule &&
-            !store.getAppointments().some(
+            (Boolean(publicShopId) || !store.getAppointments().some(
               (a) =>
                 a.status !== 'cancelado' &&
                 a.dateIso === day.dateIso &&
                 a.time === slot.time &&
                 (!professionalId || a.professionalId === professionalId),
-            ) &&
-            !googleEvents.some(
+            )) &&
+            (Boolean(publicShopId) || !googleEvents.some(
               (e) =>
                 e.dateIso === day.dateIso &&
                 slot.time >= e.startTime &&
                 slot.time < e.endTime &&
                 (!professionalId || e.professionalId === professionalId),
-            ),
+            )),
         };
       }),
     }));
-  }, [daySlots, professionalId, store, version, googleEvents]);
+  }, [daySlots, professionalId, store, version, googleEvents, publicShopId, publicBarbers, publicBusy, error, serviceDuration]);
 
-  return { daySlots: merged, loading };
+  return { daySlots: merged, loading, error };
 }
 
 export function useBookingRouting(slug: string): BookingRoutingState {

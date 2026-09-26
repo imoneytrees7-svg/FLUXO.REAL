@@ -234,7 +234,7 @@ export function BarberFormDialog({ open, barber, onOpenChange, onSave }: BarberF
           </button>
         </div>
 
-        {/* Each professional will need to grant Google Calendar access via OAuth. */}
+        {/* Each professional authorizes the Google account tied to their e-mail. */}
         <div className="mt-4 flex items-center justify-between rounded-xl border border-chumbo-700 bg-chumbo-900 p-3">
           <div className="flex min-w-0 items-center gap-2.5">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-chumbo-800">
@@ -247,7 +247,9 @@ export function BarberFormDialog({ open, barber, onOpenChange, onSave }: BarberF
               </p>
             </div>
           </div>
-          <span className="shrink-0 rounded-lg border border-chumbo-700 px-3 py-2 text-xs font-semibold text-zinc-400">Em preparação</span>
+          <a href="/minha-agenda" className="shrink-0 rounded-lg border border-chumbo-700 px-3 py-2 text-xs font-semibold text-zinc-200">
+            Gerenciar
+          </a>
         </div>
       </DialogContent>
     </Dialog>

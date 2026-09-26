@@ -259,12 +259,20 @@ export function isWithinWorkingHours(
   barber: Barber,
   dateIso: string,
   time: string,
+  durationMinutes = 1,
 ): boolean {
   const weekday = new Date(`${dateIso}T12:00:00`).getDay() as WeekDayIndex;
   const day = barber.schedule[weekday];
   if (!day || !day.weekday) return false;
-  if (time < day.start || time >= day.end) return false;
-  return !day.breaks.some((brk) => time >= brk.start && time < brk.end);
+  const end = new Date(`${dateIso}T${time}:00-03:00`).getTime() + durationMinutes * 60000;
+  const endOfDay = new Date(`${dateIso}T${day.end}:00-03:00`).getTime();
+  if (time < day.start || end > endOfDay) return false;
+  return !day.breaks.some((brk) => {
+    const startOfBreak = new Date(`${dateIso}T${brk.start}:00-03:00`).getTime();
+    const endOfBreak = new Date(`${dateIso}T${brk.end}:00-03:00`).getTime();
+    const start = new Date(`${dateIso}T${time}:00-03:00`).getTime();
+    return start < endOfBreak && end > startOfBreak;
+  });
 }
 
 // Manual admin blocks (folga, reunião, imprevisto) for a specific date/time.
@@ -272,10 +280,15 @@ export function isManuallyBlocked(
   barber: Barber | null,
   dateIso: string,
   time: string,
+  durationMinutes = 1,
 ): boolean {
   if (!barber) return false;
+  const start = new Date(`${dateIso}T${time}:00-03:00`).getTime();
+  const end = start + durationMinutes * 60000;
   return barber.blocks.some(
-    (blk) => blk.dateIso === dateIso && time >= blk.start && time < blk.end,
+    (blk) => blk.dateIso === dateIso &&
+      start < new Date(`${dateIso}T${blk.end}:00-03:00`).getTime() &&
+      end > new Date(`${dateIso}T${blk.start}:00-03:00`).getTime(),
   );
 }
 
