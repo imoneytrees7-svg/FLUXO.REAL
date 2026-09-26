@@ -36,7 +36,7 @@ type BarberFormDialogProps = {
   open: boolean;
   barber: Barber | null;
   onOpenChange: (open: boolean) => void;
-  onSave: (values: BarberFormValues) => Promise<void>;
+  onSave: (values: BarberFormValues) => void | Promise<void>;
 };
 
 export function BarberFormDialog({ open, barber, onOpenChange, onSave }: BarberFormDialogProps) {
