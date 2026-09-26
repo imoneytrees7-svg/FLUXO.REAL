@@ -30,16 +30,44 @@ const plans = [
 
 const questions = [
   {
-    question: 'Para quem é o Fluxo Real?',
-    answer: 'Para profissionais e proprietários que querem organizar agenda, equipe e clientes da barbearia num só painel.',
+    question: 'O que é o Fluxo Real e para quem ele é indicado?',
+    answer: 'O Fluxo Real é um sistema de gestão para barbearias. Ele reúne agenda, clientes, profissionais, serviços e financeiro para ajudar proprietários e equipes a organizar a operação.',
   },
   {
-    question: 'O cliente precisa ter conta para agendar?',
-    answer: 'A barbearia pode compartilhar o próprio link de agendamento para que o cliente escolha um horário disponível.',
+    question: 'Como os clientes fazem um agendamento?',
+    answer: 'Os clientes acessam o link público de agendamento da sua barbearia. Você pode compartilhar esse link nos seus canais de atendimento para facilitar o acesso à agenda.',
   },
   {
-    question: 'Quando poderei contratar um dos planos?',
-    answer: 'As assinaturas estão em preparação. Os valores e recursos previstos aparecem acima; o pagamento só será liberado depois que o checkout recorrente estiver configurado e testado.',
+    question: 'Posso cadastrar os serviços e os profissionais da minha barbearia?',
+    answer: 'Sim. Você pode organizar os serviços oferecidos e os profissionais que fazem parte da equipe, de acordo com os limites do plano escolhido.',
+  },
+  {
+    question: 'Consigo organizar os horários de atendimento?',
+    answer: 'Sim. A agenda permite organizar os horários da barbearia e acompanhar os atendimentos, reunindo a rotina de agendamentos em um só lugar.',
+  },
+  {
+    question: 'O Fluxo Real ajuda na gestão dos clientes?',
+    answer: 'Sim. O sistema centraliza os cadastros dos clientes. O plano Pro VIP também prevê recursos de clientes VIP e CRM, incluídos no Empire.',
+  },
+  {
+    question: 'É possível acompanhar o financeiro da barbearia?',
+    answer: 'Sim. O sistema reúne informações financeiras da operação para facilitar o acompanhamento do movimento da barbearia. Os recursos disponíveis variam conforme o plano.',
+  },
+  {
+    question: 'Qual é a diferença entre os planos Starter, Pro VIP e Empire?',
+    answer: 'O Starter prevê até 3 profissionais, agenda online e gestão básica. O Pro VIP amplia a oferta com profissionais ilimitados, clientes VIP, CRM e personalização da marca. O Empire inclui os recursos do Pro VIP, múltiplas unidades e comissões avançadas.',
+  },
+  {
+    question: 'Posso gerenciar mais de uma unidade?',
+    answer: 'A gestão de múltiplas unidades está prevista no plano Empire, voltado a barbearias que precisam acompanhar a operação de mais de uma unidade.',
+  },
+  {
+    question: 'Quanto custam os planos e já posso contratar?',
+    answer: 'As mensalidades previstas são R$ 49 para o Starter, R$ 97 para o Pro VIP e R$ 197 para o Empire. As assinaturas estão em preparação; a contratação ainda não está disponível nesta página.',
+  },
+  {
+    question: 'Quais são os primeiros passos para organizar minha barbearia no sistema?',
+    answer: 'O fluxo de configuração começa pelo cadastro da barbearia. Depois, você organiza profissionais, serviços e horários e compartilha o link público de agendamento com seus clientes.',
   },
 ] as const;
 
