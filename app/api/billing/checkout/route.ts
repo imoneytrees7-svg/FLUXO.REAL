@@ -7,6 +7,11 @@ export const runtime = 'nodejs';
 
 export async function POST(request: NextRequest) {
   if (!billingEnabled()) return NextResponse.json({ error: 'Checkout em preparação.' }, { status: 503 });
+  if (!process.env.STRIPE_WEBHOOK_SECRET || !process.env.STRIPE_SECRET_KEY ||
+      !process.env.STRIPE_PRICE_STARTER || !process.env.STRIPE_PRICE_PRO ||
+      !process.env.STRIPE_PRICE_EMPIRE || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    return NextResponse.json({ error: 'Checkout ainda não configurado por completo.' }, { status: 503 });
+  }
   if (!isBillingOrigin(request.headers.get('origin'))) return NextResponse.json({ error: 'Origem inválida.' }, { status: 403 });
   const owner = await authenticatedOwner();
   if (!owner) return NextResponse.json({ error: 'Entre com a conta proprietária.' }, { status: 401 });
