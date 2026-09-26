@@ -43,6 +43,7 @@ Não inclua os valores privados em commits, issues, mensagens ou variáveis `NEX
 2. Em **Google Agenda**, clique em **Conectar Google** e autorize a conta.
 3. No link público da barbearia, faça uma reserva de teste. Confira a linha em
    `bookings` e o evento na agenda do profissional.
+   Repita com uma reserva criada manualmente no dashboard.
 4. Crie um compromisso diretamente no Google no próximo horário de atendimento;
    abra novamente o link público e confirme que o intervalo ficou indisponível.
 5. Cancele a reserva no dashboard e confira a remoção do evento.

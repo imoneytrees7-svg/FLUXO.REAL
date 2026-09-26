@@ -215,6 +215,14 @@ class BookingStore {
       this.appointments = this.appointments.map((a) => (a.id === optimistic.id ? saved : a));
       this.notify();
 
+      if (saved.professionalId) {
+        // Keep the reservation even if Google is briefly unavailable. The owner
+        // can retry from Google Agenda without duplicating the remote event.
+        void fetch('/api/calendar/sync-one', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ bookingId: saved.id }),
+        }).catch((cause) => console.error('[calendar] reserva pendente:', cause));
+      }
       return saved;
     } catch {
       this.appointments = this.appointments.filter((a) => a.id !== optimistic.id);
