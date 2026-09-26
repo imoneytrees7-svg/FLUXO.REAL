@@ -7,7 +7,8 @@ import {
   SheetTitle,
   SheetDescription,
 } from '@/components/ui/sheet';
-import { Scissors, LifeBuoy } from 'lucide-react';
+import { LifeBuoy } from 'lucide-react';
+import { FluxoRealLogo } from '@/components/brand/fluxo-real-logo';
 import { NavList } from '@/components/layout/nav-list';
 import { supportNavItem } from '@/components/layout/nav-config';
 
@@ -25,12 +26,9 @@ export function MobileDrawer({ open, onOpenChange }: MobileDrawerProps) {
       >
         {/* Brand */}
         <SheetHeader className="flex items-center gap-3 px-6 h-16 border-b border-chumbo-700 space-y-0 sm:space-y-0 flex-row text-left">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-couro-600">
-            <Scissors className="h-5 w-5 text-white" strokeWidth={2} />
-          </div>
           <div className="flex flex-col leading-tight">
             <SheetTitle className="font-display text-lg font-800 text-white tracking-tight m-0">
-              Fluxo Real
+              <FluxoRealLogo className="text-lg" />
             </SheetTitle>
             <SheetDescription className="text-[11px] text-zinc-500 font-medium tracking-wide uppercase m-0">
               Gestão de Barbearia

@@ -1,8 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Scissors, LifeBuoy } from 'lucide-react';
+import { LifeBuoy } from 'lucide-react';
+import { FluxoRealLogo } from '@/components/brand/fluxo-real-logo';
 import { NavList } from '@/components/layout/nav-list';
+import Link from 'next/link';
 import { supportNavItem } from '@/components/layout/nav-config';
 import { getSessionUser } from '@/lib/auth-service';
 import { ROLE_LABELS, isOwner, isBackofficeRole } from '@/lib/auth-types';
@@ -22,13 +24,8 @@ export function Sidebar() {
     <aside className="hidden lg:flex h-screen w-64 flex-col border-r border-chumbo-700 bg-chumbo-950 fixed inset-y-0 left-0 z-30">
       {/* Brand */}
       <div className="flex items-center gap-3 px-6 h-16 border-b border-chumbo-700">
-        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-couro-600">
-          <Scissors className="h-5 w-5 text-white" strokeWidth={2} />
-        </div>
         <div className="flex flex-col leading-tight">
-          <span className="font-display text-lg font-800 text-white tracking-tight">
-            Fluxo Real
-          </span>
+          <FluxoRealLogo className="text-lg" />
           <span className="text-[11px] text-zinc-500 font-medium tracking-wide uppercase">
             Gestão de Barbearia
           </span>
@@ -85,9 +82,9 @@ export function Sidebar() {
           <p className="mt-1 text-xs text-zinc-400 leading-relaxed">
             Desbloqueie relatórios avançados e fila de espera automática.
           </p>
-          <button className="mt-3 w-full rounded-lg bg-couro-600 py-2 text-xs font-semibold text-white transition-colors hover:bg-couro-700">
+          <Link href="/plano" className="mt-3 block w-full rounded-lg bg-couro-600 py-2 text-center text-xs font-semibold text-white transition-colors hover:bg-couro-700">
             Fazer upgrade
-          </button>
+          </Link>
         </div>
       </div>
     </aside>

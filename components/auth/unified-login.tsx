@@ -3,6 +3,7 @@
 import { useState, useEffect, FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { Mail, Lock, Eye, EyeOff, Loader2, User as UserIcon, Scissors, Ticket } from 'lucide-react';
+import { FluxoRealLogo } from '@/components/brand/fluxo-real-logo';
 import { cn } from '@/lib/utils';
 import { loginWithEmail, signUpWithEmail, loginWithGoogle, getSessionUser, isMockMode } from '@/lib/auth-service';
 import { resolvePostLoginPath } from '@/lib/post-login-routing';
@@ -134,11 +135,8 @@ export function UnifiedLogin({
       <div className="relative w-full max-w-md">
         <div className="rounded-2xl border border-chumbo-700 bg-chumbo-800 p-8 shadow-card animate-fade-in-up">
           <div className="mb-6 flex flex-col items-center text-center">
-            <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-couro-600 shadow-lg">
-              <Scissors className="h-7 w-7 text-white" strokeWidth={2} />
-            </div>
             <h1 className="font-display text-2xl font-800 text-white tracking-tight">
-              Fluxo Real
+              <FluxoRealLogo className="text-2xl" />
             </h1>
             <p className="mt-1 text-sm text-zinc-400">
               Gestão inteligente para barbearias
