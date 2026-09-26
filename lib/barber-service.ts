@@ -93,6 +93,7 @@ function mapRow(row: ProfessionalRow): Barber {
 
 async function loadFromDatabase(): Promise<void> {
   const shopId = await resolveShopId();
+  if (!shopId && !USE_MOCK_DATA) throw new Error('Barbearia não encontrada.');
   if (!shopId) return;
 
   const { data, error } = await supabase
@@ -152,9 +153,13 @@ async function persistOne(barber: Barber): Promise<void> {
       .insert({ barbershop_id: shopId, ...toRow(barber) })
       .select('id')
       .maybeSingle();
-    if (!error && data) barber.id = data.id;
+    if (error) throw error;
+    if (!data) throw new Error('Não foi possível cadastrar o profissional.');
+    barber.id = data.id;
   } else {
-    await supabase.from('professionals').update(toRow(barber)).eq('id', barber.id);
+    const { error } = await supabase.from('professionals').update(toRow(barber))
+      .eq('id', barber.id).eq('barbershop_id', shopId);
+    if (error) throw error;
   }
 }
 
@@ -162,15 +167,16 @@ export function getActiveBarbers(): Barber[] {
   return getBarbers().filter((b) => b.active);
 }
 
-export function upsertBarber(input: Omit<Barber, 'initials'> & { initials?: string }): Barber {
+export async function upsertBarber(input: Omit<Barber, 'initials'> & { initials?: string }): Promise<Barber> {
   const list = getBarbers();
   const initials = input.initials || initialsFromName(input.name);
 
   const existingIdx = list.findIndex((b) => b.id === input.id);
   if (existingIdx >= 0) {
-    list[existingIdx] = { ...input, initials };
+    const updated = { ...input, initials };
+    await persistOne(updated);
+    list[existingIdx] = updated;
     notify();
-    void persistOne(list[existingIdx]);
     return list[existingIdx];
   }
 
@@ -179,18 +185,18 @@ export function upsertBarber(input: Omit<Barber, 'initials'> & { initials?: stri
     id: input.id && !isLocalId(input.id) ? input.id : `prof-${Date.now().toString(36)}`,
     initials,
   };
+  await persistOne(created);
   list.push(created);
   notify();
-  void persistOne(created);
   return created;
 }
 
-export function setBarberActive(id: string, active: boolean): void {
+export async function setBarberActive(id: string, active: boolean): Promise<void> {
   const barber = getBarbers().find((b) => b.id === id);
   if (!barber) return;
+  await persistOne({ ...barber, active });
   barber.active = active;
   notify();
-  void persistOne(barber);
 }
 
 export function renameBarber(id: string, name: string): void {
@@ -199,7 +205,7 @@ export function renameBarber(id: string, name: string): void {
   barber.name = name.trim();
   barber.initials = initialsFromName(barber.name);
   notify();
-  void persistOne(barber);
+  void persistOne(barber).catch((error) => console.error('[barber] Falha ao salvar:', error));
 }
 
 export function setBarberMode(id: string, onlyFixedClients: boolean): void {
@@ -207,7 +213,7 @@ export function setBarberMode(id: string, onlyFixedClients: boolean): void {
   if (!barber) return;
   barber.onlyFixedClients = onlyFixedClients;
   notify();
-  void persistOne(barber);
+  void persistOne(barber).catch((error) => console.error('[barber] Falha ao salvar:', error));
 }
 
 export function setBarberSchedule(
@@ -220,7 +226,7 @@ export function setBarberSchedule(
   barber.schedule = schedule;
   barber.slotMinutes = slotMinutes;
   notify();
-  void persistOne(barber);
+  void persistOne(barber).catch((error) => console.error('[barber] Falha ao salvar:', error));
 }
 
 export function setBarberReminderMinutes(id: string, minutes: number): void {
@@ -228,7 +234,7 @@ export function setBarberReminderMinutes(id: string, minutes: number): void {
   if (!barber) return;
   barber.reminderMinutes = Math.max(0, Math.round(minutes));
   notify();
-  void persistOne(barber);
+  void persistOne(barber).catch((error) => console.error('[barber] Falha ao salvar:', error));
 }
 
 export function getBarberReminderMinutes(id: string): number {
@@ -243,7 +249,7 @@ export function addManualBlock(
   if (!barber) return;
   barber.blocks.push({ ...block, id: `blk-${Date.now()}-${Math.random().toString(36).slice(2, 7)}` });
   notify();
-  void persistOne(barber);
+  void persistOne(barber).catch((error) => console.error('[barber] Falha ao salvar:', error));
 }
 
 export function removeManualBlock(id: string, blockId: string): void {
@@ -251,7 +257,7 @@ export function removeManualBlock(id: string, blockId: string): void {
   if (!barber) return;
   barber.blocks = barber.blocks.filter((b) => b.id !== blockId);
   notify();
-  void persistOne(barber);
+  void persistOne(barber).catch((error) => console.error('[barber] Falha ao salvar:', error));
 }
 
 // Whether the barber works at the given time — weekly schedule minus breaks.

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Scissors, LifeBuoy } from 'lucide-react';
 import { NavList } from '@/components/layout/nav-list';
+import Link from 'next/link';
 import { supportNavItem } from '@/components/layout/nav-config';
 import { getSessionUser } from '@/lib/auth-service';
 import { ROLE_LABELS, isOwner, isBackofficeRole } from '@/lib/auth-types';
@@ -85,9 +86,9 @@ export function Sidebar() {
           <p className="mt-1 text-xs text-zinc-400 leading-relaxed">
             Desbloqueie relatórios avançados e fila de espera automática.
           </p>
-          <button className="mt-3 w-full rounded-lg bg-couro-600 py-2 text-xs font-semibold text-white transition-colors hover:bg-couro-700">
+          <Link href="/plano" className="mt-3 block w-full rounded-lg bg-couro-600 py-2 text-center text-xs font-semibold text-white transition-colors hover:bg-couro-700">
             Fazer upgrade
-          </button>
+          </Link>
         </div>
       </div>
     </aside>

@@ -3,7 +3,7 @@
 import { OwnerGate } from '@/components/auth/owner-gate';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppShell } from '@/components/layout/app-shell';
-import { fetchCalendarConnection, setCalendarConnection, fetchGoogleEvents } from '@/lib/google-calendar-service';
+import { fetchCalendarConnection, fetchGoogleEvents } from '@/lib/google-calendar-service';
 import {
   getShopSettings,
   saveShopSettings,
@@ -35,14 +35,16 @@ import {
   Crown,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { notifySuccess, notifyError, notifyInfo } from '@/lib/notify';
+import { notifySuccess, notifyError } from '@/lib/notify';
 import type { LucideIcon } from 'lucide-react';
+import type { BillingState } from '@/lib/billing-plans';
 
 type IntegrationStatus = 'conectado' | 'desconectado';
 
 const PRESET_COLORS = ['#D97706', '#B45309', '#DC2626', '#059669', '#0284C7', '#525252'];
 
 export default function ConfiguracoesPage() {
+  const [premiumEnabled, setPremiumEnabled] = useState(false);
   const [shop, setShop] = useState<ShopSettings>(getShopSettings());
   const [saved, setSaved] = useState(false);
   const logoInputRef = useRef<HTMLInputElement>(null);
@@ -57,6 +59,15 @@ export default function ConfiguracoesPage() {
   const [cancellationWindow, setCancellationWindow] = useState('3');
 
   useEffect(() => subscribeShopSettings(() => setShop(getShopSettings())), []);
+  useEffect(() => {
+    let active = true;
+    void fetch('/api/billing/status', { cache: 'no-store' }).then(async response => {
+      if (!response.ok || !active) return;
+      const state = await response.json() as BillingState;
+      if (active) setPremiumEnabled(!state.required || state.plan === 'pro' || state.plan === 'empire');
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   const loadCalendarState = async () => {
     setCalendarBusy(true);
@@ -70,27 +81,6 @@ export default function ConfiguracoesPage() {
   useEffect(() => {
     loadCalendarState();
   }, []);
-
-  const toggleCalendar = async () => {
-    setCalendarBusy(true);
-    const willConnect = calendarStatus !== 'conectado';
-    try {
-      await setCalendarConnection(willConnect);
-      await loadCalendarState();
-      if (willConnect) {
-        notifySuccess(
-          'Google Agenda conectado e sincronizado!',
-          'Os agendamentos passarão a aparecer no calendário.',
-        );
-      } else {
-        notifyInfo('Google Agenda desconectado.', 'A sincronização foi pausada.');
-      }
-    } catch {
-      notifyError('Erro na integração', 'Não foi possível alterar a conexão. Tente novamente.');
-    } finally {
-      setCalendarBusy(false);
-    }
-  };
 
   const patch = (values: Partial<ShopSettings>) => setShop((prev) => ({ ...prev, ...values }));
 
@@ -224,7 +214,7 @@ export default function ConfiguracoesPage() {
       </section>
 
       {/* Section: Identidade visual */}
-      <section id="visual" className="rounded-2xl bg-white p-5 sm:p-6 shadow-card mb-4 animate-fade-in-up">
+      {premiumEnabled ? <section id="visual" className="rounded-2xl bg-white p-5 sm:p-6 shadow-card mb-4 animate-fade-in-up">
         <div className="mb-4 flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-chumbo-900 text-couro-300">
             <Palette className="h-5 w-5" strokeWidth={1.75} />
@@ -380,7 +370,7 @@ export default function ConfiguracoesPage() {
             </div>
           </div>
         </div>
-      </section>
+      </section> : <section id="visual" className="mb-4 rounded-2xl bg-white p-6 text-sm text-zinc-600">Personalização de logo, capa e cores disponível no <a href="/plano" className="font-semibold text-couro-700 underline">Pro VIP e Empire</a>.</section>}
 
       {/* Section: Localização e horários */}
       <section id="local" className="rounded-2xl bg-white p-5 sm:p-6 shadow-card mb-4 animate-fade-in-up">
@@ -482,7 +472,7 @@ export default function ConfiguracoesPage() {
           </div>
           <div>
             <h3 className="font-display text-xl font-700 text-chumbo-900">Integração Google Calendar</h3>
-            <p className="text-sm text-zinc-500">Sincronize a agenda com o calendário dos profissionais.</p>
+            <p className="text-sm text-zinc-500">Integração com a API do Google em preparação.</p>
           </div>
         </div>
 
@@ -503,30 +493,20 @@ export default function ConfiguracoesPage() {
             <div>
               <p className="flex items-center gap-2 text-sm font-semibold text-chumbo-900">
                 {calendarBusy
-                  ? 'Sincronizando...'
+                  ? 'Verificando...'
                   : calendarStatus === 'conectado'
-                    ? 'Google Agenda Conectado e Sincronizado'
-                    : 'Desconectado'}
-                {calendarStatus === 'conectado' && !calendarBusy && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-600">
-                    <span className="relative flex h-1.5 w-1.5">
-                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
-                      <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                    </span>
-                    ao vivo
-                  </span>
-                )}
+                    ? 'Configuração local existente'
+                    : 'Google Calendar indisponível no momento'}
               </p>
               <p className="text-xs text-zinc-500">
                 {calendarStatus === 'conectado'
-                  ? `${calendarEmail || 'Sua conta Google'} • Sincronização ativa`
-                  : 'Conecte para sincronizar agendamentos bidirecionalmente.'}
+                  ? `${calendarEmail || 'Sua conta Google'} • Ainda sem conexão com a API do Google`
+                  : 'A conexão real será disponibilizada após a implementação da autorização Google Calendar.'}
               </p>
             </div>
           </div>
           <button
-            onClick={toggleCalendar}
-            disabled={calendarBusy}
+            disabled
             className={cn(
               'shrink-0 rounded-lg px-4 py-2 text-sm font-semibold transition-colors disabled:opacity-60',
               calendarStatus === 'conectado'
@@ -534,14 +514,14 @@ export default function ConfiguracoesPage() {
                 : 'bg-couro-600 text-white hover:bg-couro-700'
             )}
           >
-            {calendarStatus === 'conectado' ? 'Desconectar' : 'Conectar'}
+            Em preparação
           </button>
         </div>
 
         {calendarStatus === 'conectado' && calendarEvents.length > 0 && (
           <div className="mt-3 rounded-xl border border-zinc-200 p-4">
             <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-500">
-              Próximos bloqueios sincronizados do Google
+              Registros locais de calendário
             </p>
             <div className="space-y-2">
               {calendarEvents.map((event) => (

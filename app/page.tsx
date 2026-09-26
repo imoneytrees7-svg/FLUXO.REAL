@@ -75,6 +75,7 @@ export default function HomePage() {
           <span className="font-display text-lg font-800 text-white tracking-tight">Fluxo Real</span>
         </div>
         <div className="flex items-center gap-2">
+          <Link href="/planos" className="rounded-lg px-3 py-2 text-sm font-semibold text-couro-300 hover:text-white">Planos</Link>
           <Link
             href="/login"
             className="hidden items-center gap-1.5 rounded-lg border border-chumbo-700 px-4 py-2 text-sm font-semibold text-zinc-200 transition-colors hover:border-couro-500 hover:text-couro-300 sm:flex"
@@ -105,6 +106,7 @@ export default function HomePage() {
           Agenda em tempo real, comissões automáticas e fila de espera inteligente — tudo em um só painel.
         </p>
         <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row">
+          <Link href="/planos" className="flex items-center gap-2 rounded-lg border border-couro-500 px-6 py-3 text-sm font-semibold text-couro-300 hover:bg-couro-600/10">Ver planos</Link>
           <Link
             href="/login?area=admin"
             className="flex items-center gap-2 rounded-lg bg-couro-600 px-6 py-3 text-sm font-bold text-white transition-colors hover:bg-couro-500"

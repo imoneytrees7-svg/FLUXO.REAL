@@ -157,8 +157,8 @@ async function loadFromDatabase(): Promise<void> {
 export async function saveShopSettings(
   values: Partial<ShopSettings>,
 ): Promise<ShopSettings> {
+  const previous = settings;
   const next: ShopSettings = { ...settings, ...values, primaryColor: normalizeHex(values.primaryColor ?? settings.primaryColor) };
-  applySettings(next);
 
   if (!USE_MOCK_DATA) {
     let shopId = myShopId;
@@ -173,7 +173,7 @@ export async function saveShopSettings(
       for (const [k, v] of Object.entries(next.openingHours)) {
         hours[k] = { open: v.open, start: v.start, end: v.end };
       }
-      await supabase
+      const { error } = await supabase
         .from('barbershops')
         .update({
           name: next.name,
@@ -186,8 +186,13 @@ export async function saveShopSettings(
           opening_hours: hours,
         })
         .eq('id', shopId);
+      if (error) {
+        applySettings(previous);
+        throw error;
+      }
     }
   }
 
+  applySettings(next);
   return next;
 }
