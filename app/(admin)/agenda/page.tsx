@@ -3,7 +3,7 @@
 import { AppShell } from '@/components/layout/app-shell';
 import { useAdminDashboard, type AdminAppointment } from '@/hooks/use-admin-dashboard';
 import { getBookingStore } from '@/lib/booking-store';
-import { Scissors, User, Calendar as CalendarIcon, ChevronLeft, ChevronRight, Plus, Crown, Check, Share2 } from 'lucide-react';
+import { Scissors, User, Calendar as CalendarIcon, ChevronLeft, ChevronRight, Plus, Crown, Check, Share2, MessageCircle } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -13,6 +13,7 @@ import { getShopSettings, subscribeShopSettings } from '@/lib/settings-service';
 import { getBarbers, subscribeBarbers } from '@/lib/barber-service';
 import { ManualBookingDialog } from '@/components/booking/manual-booking-dialog';
 import { todayIso } from '@/lib/booking-store';
+import { bookingWhatsAppUrl } from '@/lib/booking-whatsapp-web';
 
 const statusConfig: Record<AdminAppointment['status'], { label: string; className: string }> = {
   agendado: { label: 'Agendado', className: 'bg-blue-50 text-blue-600' },
@@ -40,11 +41,11 @@ export default function AgendaPage() {
   const [filter, setFilter] = useState('all');
   const [selectedDate, setSelectedDate] = useState<string | null>(() => todayIso());
   const [copied, setCopied] = useState(false);
-  const [slug, setSlug] = useState(getShopSettings().slug);
+  const [shop, setShop] = useState(getShopSettings());
   const [barberVersion, setBarberVersion] = useState(0);
   const [bookingOpen, setBookingOpen] = useState(false);
 
-  useEffect(() => subscribeShopSettings(() => setSlug(getShopSettings().slug)), []);
+  useEffect(() => subscribeShopSettings(() => setShop(getShopSettings())), []);
   useEffect(() => subscribeBarbers(() => setBarberVersion((v) => v + 1)), []);
 
   void barberVersion;
@@ -55,8 +56,8 @@ export default function AgendaPage() {
 
   const copyPublicLink = async () => {
     const url = typeof window === 'undefined'
-      ? `/agendar/${slug}`
-      : `${window.location.origin}/agendar/${slug}`;
+      ? `/agendar/${shop.slug}`
+      : `${window.location.origin}/agendar/${shop.slug}`;
     try {
       await navigator.clipboard.writeText(url);
     } catch {
@@ -137,6 +138,12 @@ export default function AgendaPage() {
         <button type="button" onClick={() => setSelectedDate(null)} className={cn('rounded-lg border px-3 py-2 text-sm', selectedDate === null ? 'border-couro-600 bg-couro-600 text-white' : 'border-chumbo-700 text-zinc-300')}>Todas as datas</button>
       </div>
 
+      {!shop.whatsapp && (
+        <p className="mb-5 rounded-xl border border-couro-600/40 bg-chumbo-800 px-4 py-3 text-sm text-zinc-300">
+          Para enviar mensagens pelo WhatsApp, o responsável deve informar o número da barbearia em Configurações → WhatsApp.
+        </p>
+      )}
+
       <div className="mb-5 flex items-center gap-2 overflow-x-auto scrollbar-chumbo pb-1">
         {barberFilters.map((b) => (
           <button
@@ -182,6 +189,9 @@ export default function AgendaPage() {
           ) : null}
           {sorted.map((apt) => {
             const status = statusConfig[apt.status];
+            const whatsappUrl = apt.status === 'agendado' || apt.status === 'confirmado'
+              ? bookingWhatsAppUrl(apt, shop)
+              : null;
             return (
               <div
                 key={apt.id}
@@ -227,6 +237,16 @@ export default function AgendaPage() {
                 >
                   {status.label}
                 </span>
+                {whatsappUrl && (
+                  <a href={whatsappUrl} target="_blank" rel="noopener noreferrer"
+                    className="shrink-0 inline-flex items-center gap-1.5 rounded-lg border border-emerald-600 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
+                    aria-label={`Enviar mensagem pelo WhatsApp para ${apt.client}`}
+                    title="Abre a conversa para você confirmar o envio"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">Enviar WhatsApp</span>
+                  </a>
+                )}
                 {apt.status !== 'concluido' && apt.status !== 'cancelado' && (
                   <button
                     onClick={() => void completeAppointment(apt.id)}

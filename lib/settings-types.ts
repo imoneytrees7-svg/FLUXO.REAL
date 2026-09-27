@@ -11,6 +11,8 @@ export type ShopSettings = {
   tagline: string;
   slug: string;
   phone: string;
+  whatsapp: string;
+  whatsappMessageTemplate: string;
   instagram: string;
   logoUrl: string | null;
   bannerUrl: string | null;
@@ -44,6 +46,8 @@ export function defaultShopSettings(): ShopSettings {
     tagline: 'Estilo e precisão em cada corte',
     slug: 'barbearia-navalha',
     phone: '(11) 3456-7890',
+    whatsapp: '',
+    whatsappMessageTemplate: 'Olá {cliente}! Seu agendamento na {barbearia} está confirmado: {servico}, dia {data} às {hora}, com {profissional}. Endereço: {endereco}. Para cancelar, avise a barbearia com pelo menos 3 horas de antecedência pelo WhatsApp {contato}.',
     instagram: 'https://instagram.com/barbearianavalha',
     logoUrl: null,
     bannerUrl: null,

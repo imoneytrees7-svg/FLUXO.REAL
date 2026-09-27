@@ -31,9 +31,11 @@ import {
   Instagram,
   Link2,
   Crown,
+  MessageCircle,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { notifySuccess, notifyError } from '@/lib/notify';
+import { bookingWhatsAppMessage, WHATSAPP_MESSAGE_FIELDS, whatsappRecipient } from '@/lib/booking-whatsapp-web';
 import type { LucideIcon } from 'lucide-react';
 
 const PRESET_COLORS = ['#D97706', '#B45309', '#DC2626', '#059669', '#0284C7', '#525252'];
@@ -64,6 +66,14 @@ export default function ConfiguracoesPage() {
   };
 
   const handleSave = async () => {
+    if (shop.whatsapp.trim() && !whatsappRecipient(shop.whatsapp)) {
+      notifyError('Número inválido', 'Informe o WhatsApp da barbearia com DDD, por exemplo (11) 99999-9999.');
+      return;
+    }
+    if (!shop.whatsappMessageTemplate.trim()) {
+      notifyError('Mensagem vazia', 'Escreva a mensagem que deseja enviar ao cliente.');
+      return;
+    }
     try {
       const next = await saveShopSettings({
         ...shop,
@@ -87,6 +97,7 @@ export default function ConfiguracoesPage() {
     { id: 'visual', label: 'Identidade Visual', icon: Palette },
     { id: 'local', label: 'Localização e Horários', icon: MapPin },
     { id: 'google', label: 'Google Calendar', icon: CalendarCheck },
+    { id: 'whatsapp', label: 'WhatsApp', icon: MessageCircle },
     { id: 'pagamentos', label: 'Pagamentos', icon: CreditCard },
     { id: 'cancelamento', label: 'Taxa de Cancelamento', icon: Percent },
   ];
@@ -178,6 +189,38 @@ export default function ConfiguracoesPage() {
             />
           </div>
         </div>
+      </section>
+
+      <section id="whatsapp" className="rounded-2xl bg-white p-5 sm:p-6 shadow-card mb-4 animate-fade-in-up">
+        <div className="mb-4 flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-600 text-white">
+            <MessageCircle className="h-5 w-5" strokeWidth={1.75} />
+          </div>
+          <div>
+            <h3 className="font-display text-xl font-700 text-chumbo-900">WhatsApp da barbearia</h3>
+            <p className="text-sm text-zinc-500">Prepare mensagens de agendamento para envio manual pelo WhatsApp Web.</p>
+          </div>
+        </div>
+        <label htmlFor="shop-whatsapp" className="mb-1.5 block text-sm font-medium text-zinc-700">Número da barbearia com DDD</label>
+        <input id="shop-whatsapp" type="tel" autoComplete="tel" value={shop.whatsapp ?? ''}
+          onChange={(event) => patch({ whatsapp: event.target.value })}
+          placeholder="(11) 99999-9999"
+          className="w-full rounded-lg border border-zinc-200 px-3 py-2.5 text-sm text-chumbo-900 outline-none focus:border-couro-500"
+        />
+        <p className="mt-2 text-xs text-zinc-500">Entre no WhatsApp Web com este número no seu navegador. Informar o número aqui não conecta automaticamente uma sessão nem envia mensagens sem sua confirmação.</p>
+        <label htmlFor="shop-whatsapp-template" className="mb-1.5 mt-5 block text-sm font-medium text-zinc-700">Mensagem para o cliente</label>
+        <textarea id="shop-whatsapp-template" rows={5} maxLength={1500} value={shop.whatsappMessageTemplate ?? ''}
+          onChange={(event) => patch({ whatsappMessageTemplate: event.target.value })}
+          className="w-full rounded-lg border border-zinc-200 px-3 py-2.5 text-sm text-chumbo-900 outline-none focus:border-couro-500"
+        />
+        <p className="mt-1 text-xs text-zinc-500">Campos disponíveis: {WHATSAPP_MESSAGE_FIELDS.join(', ')}</p>
+        <div className="mt-4 rounded-lg bg-zinc-50 p-4">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-500">Prévia da mensagem</p>
+          <p className="whitespace-pre-wrap break-words text-sm text-zinc-700">{bookingWhatsAppMessage(shop.whatsappMessageTemplate ?? '', {
+            client: 'Ana Silva', service: 'Corte', dateIso: '2026-10-15', time: '14:00', professional: 'João',
+          }, shop)}</p>
+        </div>
+        <p className="mt-3 text-xs text-zinc-500">Depois de salvar, abra a Agenda e use “Enviar WhatsApp” no agendamento desejado. Confira a conversa e toque em Enviar.</p>
       </section>
 
       {/* Section: Identidade visual */}
@@ -565,4 +608,3 @@ function readableOnSafe(hex: string): string {
     return '#FFFFFF';
   }
 }
-
