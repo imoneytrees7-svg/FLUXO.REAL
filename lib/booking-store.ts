@@ -237,7 +237,7 @@ class BookingStore {
   ): Promise<void> {
     const before = this.appointments;
     this.appointments = this.appointments.map((a) =>
-      a.id === id ? { ...a, status } : a,
+      a.id === id ? { ...a, status, googleEventId: status === 'cancelado' ? null : a.googleEventId } : a,
     );
     this.notify();
 
