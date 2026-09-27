@@ -33,6 +33,7 @@ export const mainNav: NavItem[] = [
   { label: 'Marketing', href: '/marketing', icon: Megaphone, ownerOnly: true },
   { label: 'Serviços & Preços', href: '/servicos', icon: Scissors, ownerOnly: true },
   { label: 'Profissionais', href: '/profissionais', icon: UserCog, ownerOnly: true },
+  { label: 'Google Agenda', href: '/minha-agenda', icon: Calendar },
   { label: 'Financeiro', href: '/financeiro', icon: Wallet },
   { label: 'Minhas Comissões', href: '/financeiro', icon: HandCoins, staffOnly: true },
   { label: 'Links de Agendamento', href: '/links', icon: LinkIcon, ownerOnly: true },

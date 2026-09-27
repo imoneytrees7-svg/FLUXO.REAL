@@ -2,7 +2,6 @@ import { supabase } from '@/lib/supabase';
 import { USE_MOCK_DATA } from '@/lib/config';
 import type { BookingConfirmation } from './booking-types';
 import { getServiceById } from './service-store';
-import { syncBookingToGoogle, cancelGoogleEvent, fetchCalendarConnection } from './google-calendar-service';
 
 export type AdminAppointment = {
   id: string;
@@ -216,9 +215,14 @@ class BookingStore {
       this.appointments = this.appointments.map((a) => (a.id === optimistic.id ? saved : a));
       this.notify();
 
-      // Outbound Google Calendar sync: create a shadow event if connected.
-      this.syncBookingOutbound(saved).catch(() => undefined);
-
+      if (saved.professionalId) {
+        // Keep the reservation even if Google is briefly unavailable. The owner
+        // can retry from Google Agenda without duplicating the remote event.
+        void fetch('/api/calendar/sync-one', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ bookingId: saved.id }),
+        }).catch((cause) => console.error('[calendar] reserva pendente:', cause));
+      }
       return saved;
     } catch {
       this.appointments = this.appointments.filter((a) => a.id !== optimistic.id);
@@ -239,19 +243,15 @@ class BookingStore {
 
     if (USE_MOCK_DATA || id.startsWith('temp-')) return;
 
-    const { error } = await supabase.from('bookings').update({ status }).eq('id', id);
-    if (error) {
+    const response = await fetch('/api/calendar/booking-status', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, status }),
+    }).catch(() => null);
+    if (!response?.ok) {
       this.appointments = before;
       this.notify();
-      throw new Error('Não foi possível atualizar o status.');
-    }
-
-    // Outbound Google Calendar sync: remove the shadow event on cancellation.
-    if (status === 'cancelado') {
-      const appt = this.appointments.find((a) => a.id === id);
-      if (appt?.googleEventId) {
-        cancelGoogleEvent(appt.googleEventId).catch(() => undefined);
-      }
+      const result = await response?.json().catch(() => null);
+      throw new Error(result?.error || 'Não foi possível atualizar o status.');
     }
   }
 
@@ -288,32 +288,6 @@ class BookingStore {
     this.notify();
   }
 
-  private async syncBookingOutbound(appt: AdminAppointment): Promise<void> {
-    const cal = await fetchCalendarConnection();
-    if (!cal.connected) return;
-
-    const eventId = await syncBookingToGoogle({
-      professionalId: appt.professionalId || 'unknown',
-      clientName: appt.client,
-      clientPhone: appt.phone,
-      serviceTitle: appt.service,
-      dateIso: appt.dateIso,
-      time: appt.time,
-    });
-
-    if (eventId && !appt.id.startsWith('temp-')) {
-      // Store the event ID on the booking row for future updates/cancellation.
-      await supabase
-        .from('bookings')
-        .update({ google_event_id: eventId })
-        .eq('id', appt.id);
-
-      this.appointments = this.appointments.map((a) =>
-        a.id === appt.id ? { ...a, googleEventId: eventId } : a,
-      );
-      this.notify();
-    }
-  }
 }
 
 const BOOKING_SELECT = '*, professionals(name), services(title)';

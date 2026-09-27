@@ -3,7 +3,6 @@
 import { OwnerGate } from '@/components/auth/owner-gate';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppShell } from '@/components/layout/app-shell';
-import { fetchCalendarConnection, setCalendarConnection, fetchGoogleEvents } from '@/lib/google-calendar-service';
 import {
   getShopSettings,
   saveShopSettings,
@@ -25,7 +24,6 @@ import {
   CreditCard,
   Percent,
   Check,
-  Plug,
   Upload,
   Palette,
   MapPin,
@@ -35,10 +33,8 @@ import {
   Crown,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { notifySuccess, notifyError, notifyInfo } from '@/lib/notify';
+import { notifySuccess, notifyError } from '@/lib/notify';
 import type { LucideIcon } from 'lucide-react';
-
-type IntegrationStatus = 'conectado' | 'desconectado';
 
 const PRESET_COLORS = ['#D97706', '#B45309', '#DC2626', '#059669', '#0284C7', '#525252'];
 
@@ -48,49 +44,10 @@ export default function ConfiguracoesPage() {
   const logoInputRef = useRef<HTMLInputElement>(null);
   const bannerInputRef = useRef<HTMLInputElement>(null);
 
-  const [calendarStatus, setCalendarStatus] = useState<IntegrationStatus>('desconectado');
-  const [calendarEmail, setCalendarEmail] = useState('');
-  const [calendarBusy, setCalendarBusy] = useState(false);
-  const [calendarEvents, setCalendarEvents] = useState<{ id: string; title: string; dateIso: string; startTime: string; endTime: string }[]>([]);
-
   const [cancellationFee, setCancellationFee] = useState('50');
   const [cancellationWindow, setCancellationWindow] = useState('3');
 
   useEffect(() => subscribeShopSettings(() => setShop(getShopSettings())), []);
-
-  const loadCalendarState = async () => {
-    setCalendarBusy(true);
-    const [connection, events] = await Promise.all([fetchCalendarConnection(), fetchGoogleEvents()]);
-    setCalendarStatus(connection.connected ? 'conectado' : 'desconectado');
-    setCalendarEmail(connection.email);
-    setCalendarEvents(events.filter((e) => e.source === 'google').slice(0, 4));
-    setCalendarBusy(false);
-  };
-
-  useEffect(() => {
-    loadCalendarState();
-  }, []);
-
-  const toggleCalendar = async () => {
-    setCalendarBusy(true);
-    const willConnect = calendarStatus !== 'conectado';
-    try {
-      await setCalendarConnection(willConnect);
-      await loadCalendarState();
-      if (willConnect) {
-        notifySuccess(
-          'Google Agenda conectado e sincronizado!',
-          'Os agendamentos passarão a aparecer no calendário.',
-        );
-      } else {
-        notifyInfo('Google Agenda desconectado.', 'A sincronização foi pausada.');
-      }
-    } catch {
-      notifyError('Erro na integração', 'Não foi possível alterar a conexão. Tente novamente.');
-    } finally {
-      setCalendarBusy(false);
-    }
-  };
 
   const patch = (values: Partial<ShopSettings>) => setShop((prev) => ({ ...prev, ...values }));
 
@@ -487,74 +444,11 @@ export default function ConfiguracoesPage() {
         </div>
 
         <div className="flex items-center justify-between rounded-xl border border-zinc-200 p-4">
-          <div className="flex items-center gap-3">
-            <div
-              className={cn(
-                'flex h-10 w-10 items-center justify-center rounded-lg',
-                calendarStatus === 'conectado' ? 'bg-emerald-50' : 'bg-zinc-100'
-              )}
-            >
-              {calendarStatus === 'conectado' ? (
-                <Check className="h-5 w-5 text-emerald-600" strokeWidth={2} />
-              ) : (
-                <Plug className="h-5 w-5 text-zinc-400" strokeWidth={1.75} />
-              )}
-            </div>
-            <div>
-              <p className="flex items-center gap-2 text-sm font-semibold text-chumbo-900">
-                {calendarBusy
-                  ? 'Sincronizando...'
-                  : calendarStatus === 'conectado'
-                    ? 'Google Agenda Conectado e Sincronizado'
-                    : 'Desconectado'}
-                {calendarStatus === 'conectado' && !calendarBusy && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-600">
-                    <span className="relative flex h-1.5 w-1.5">
-                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
-                      <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                    </span>
-                    ao vivo
-                  </span>
-                )}
-              </p>
-              <p className="text-xs text-zinc-500">
-                {calendarStatus === 'conectado'
-                  ? `${calendarEmail || 'Sua conta Google'} • Sincronização ativa`
-                  : 'Conecte para sincronizar agendamentos bidirecionalmente.'}
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={toggleCalendar}
-            disabled={calendarBusy}
-            className={cn(
-              'shrink-0 rounded-lg px-4 py-2 text-sm font-semibold transition-colors disabled:opacity-60',
-              calendarStatus === 'conectado'
-                ? 'border border-zinc-200 text-zinc-600 hover:bg-zinc-50'
-                : 'bg-couro-600 text-white hover:bg-couro-700'
-            )}
-          >
-            {calendarStatus === 'conectado' ? 'Desconectar' : 'Conectar'}
-          </button>
+          <p className="text-sm text-zinc-600">Autorize a conta Google de cada profissional individualmente.</p>
+          <a href="/minha-agenda" className="rounded-lg bg-couro-600 px-4 py-2 text-sm font-semibold text-white">
+            Gerenciar agendas
+          </a>
         </div>
-
-        {calendarStatus === 'conectado' && calendarEvents.length > 0 && (
-          <div className="mt-3 rounded-xl border border-zinc-200 p-4">
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-500">
-              Próximos bloqueios sincronizados do Google
-            </p>
-            <div className="space-y-2">
-              {calendarEvents.map((event) => (
-                <div key={event.id} className="flex items-center justify-between text-sm">
-                  <span className="min-w-0 flex-1 truncate text-chumbo-900">{event.title}</span>
-                  <span className="shrink-0 text-xs text-zinc-500 tnum">
-                    {event.dateIso.split('-').reverse().join('/')} • {event.startTime}–{event.endTime}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
       </section>
 
       {/* Section: Pagamentos — on-site only mode */}
@@ -671,3 +565,4 @@ function readableOnSafe(hex: string): string {
     return '#FFFFFF';
   }
 }
+
