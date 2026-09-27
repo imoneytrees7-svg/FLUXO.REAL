@@ -10,7 +10,7 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog';
 import type { BarberService, ServiceFormValues } from '@/lib/service-types';
-import { uploadServiceCover, deleteServiceCover, UploadError } from '@/lib/service-media';
+import { uploadServiceCover, UploadError } from '@/lib/service-media';
 import { cn } from '@/lib/utils';
 
 const QUICK_IMAGES = [
@@ -27,7 +27,7 @@ type ServiceFormDialogProps = {
   open: boolean;
   service: BarberService | null;
   onOpenChange: (open: boolean) => void;
-  onSave: (values: ServiceFormValues) => void;
+  onSave: (values: ServiceFormValues) => Promise<void>;
 };
 
 export function ServiceFormDialog({ open, service, onOpenChange, onSave }: ServiceFormDialogProps) {
@@ -64,7 +64,6 @@ export function ServiceFormDialog({ open, service, onOpenChange, onSave }: Servi
     setUploading(true);
     try {
       const url = await uploadServiceCover(file);
-      if (image) void deleteServiceCover(image);
       setImage(url);
     } catch (err) {
       setUploadError(
@@ -79,27 +78,29 @@ export function ServiceFormDialog({ open, service, onOpenChange, onSave }: Servi
   };
 
   const handleRemoveImage = () => {
-    if (image) void deleteServiceCover(image);
     setImage('');
   };
 
-  const handleSubmit = () => {
-    if (!title.trim()) return;
+  const handleSubmit = async () => {
+    if (!title.trim() || uploading || saving) return;
     setSaving(true);
-    onSave({
-      title: title.trim(),
-      description: description.trim() || 'Descrição do serviço.',
-      durationMinutes,
-      price: parseNum(price),
-      commissionPct: Math.min(100, parseNum(commissionPct)),
-      category,
-      image: image || undefined,
-      active,
-    });
-    setTimeout(() => {
-      setSaving(false);
+    try {
+      await onSave({
+        title: title.trim(),
+        description: description.trim() || 'Descrição do serviço.',
+        durationMinutes,
+        price: parseNum(price),
+        commissionPct: Math.min(100, parseNum(commissionPct)),
+        category,
+        image: image || undefined,
+        active,
+      });
       onOpenChange(false);
-    }, 350);
+    } catch {
+      // Keep the form open so the owner can retry; the parent displays the error.
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -295,7 +296,7 @@ export function ServiceFormDialog({ open, service, onOpenChange, onSave }: Servi
           <button
             type="button"
             onClick={handleSubmit}
-            disabled={!title.trim() || saving}
+            disabled={!title.trim() || saving || uploading}
             className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-couro-600 py-2.5 text-sm font-bold text-chumbo-950 transition-colors hover:bg-couro-500 disabled:opacity-60"
           >
             {saving && <Loader2 className="h-4 w-4 animate-spin" />}
