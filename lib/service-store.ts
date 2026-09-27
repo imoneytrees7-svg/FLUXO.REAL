@@ -30,6 +30,12 @@ async function resolveShopId(): Promise<string | null> {
   return myShopId;
 }
 
+async function requireShopId(): Promise<string> {
+  const shopId = await resolveShopId();
+  if (!shopId) throw new Error('Nenhuma barbearia vinculada a esta conta.');
+  return shopId;
+}
+
 export function getServices(): BarberService[] {
   if (services === null) {
     services = seedFromDefaults();
@@ -105,35 +111,6 @@ async function loadFromDatabase(): Promise<void> {
   }
 }
 
-async function persist(values: BarberService): Promise<void> {
-  const shopId = await resolveShopId();
-  if (!shopId) return;
-
-  const row = {
-    barbershop_id: shopId,
-    title: values.title,
-    description: values.description,
-    category: values.category,
-    duration_minutes: values.durationMinutes,
-    price: values.price,
-    commission_pct: values.commissionPct,
-    image_url: values.image ?? null,
-    active: values.active,
-  };
-
-  const isNew = !/^(svc-|seed-)/.test(values.id);
-  if (isNew) {
-    const { data, error } = await supabase
-      .from('services')
-      .insert(row)
-      .select('id')
-      .maybeSingle();
-    if (!error && data) values.id = data.id;
-  } else {
-    await supabase.from('services').update(row).eq('id', values.id);
-  }
-}
-
 export function getServiceById(id: string): BarberService | undefined {
   return getServices().find((s) => s.id === id);
 }
@@ -153,56 +130,75 @@ export function getActiveServices(): Service[] {
     }));
 }
 
-export function upsertService(
+export async function upsertService(
   values: ServiceFormValues & { id?: string },
-): BarberService {
+): Promise<BarberService> {
   const list = getServices();
   const idx = values.id ? list.findIndex((s) => s.id === values.id) : -1;
+  if (values.id && idx < 0) throw new Error('Serviço não encontrado. Recarregue a página.');
 
-  if (idx >= 0) {
-    const updated: BarberService = {
-      ...list[idx],
-      ...values,
-      duration: formatDuration(values.durationMinutes),
+  let id = values.id;
+  if (!USE_MOCK_DATA) {
+    const shopId = await requireShopId();
+    const row = {
+      barbershop_id: shopId,
+      title: values.title,
+      description: values.description,
+      category: values.category,
+      duration_minutes: values.durationMinutes,
+      price: values.price,
+      commission_pct: values.commissionPct,
+      image_url: values.image ?? null,
+      active: values.active,
     };
-    list[idx] = updated;
-    notify();
-    void persist(updated);
-    syncSeed(updated);
-    return updated;
+    const query = id
+      ? supabase.from('services').update(row).eq('id', id).eq('barbershop_id', shopId)
+      : supabase.from('services').insert(row);
+    const { data, error } = await query.select('id').single();
+    if (error) throw error;
+    if (!data) throw new Error('Não foi possível confirmar a gravação do serviço.');
+    id = data.id;
+  } else {
+    id ??= `svc-${crypto.randomUUID()}`;
   }
+  if (!id) throw new Error('Não foi possível confirmar o identificador do serviço.');
 
-  const created: BarberService = {
-    id: `svc-${Date.now().toString(36)}`,
+  const saved: BarberService = {
     ...values,
+    id,
     duration: formatDuration(values.durationMinutes),
     image: values.image ?? pickUnusedImage(),
   };
-  list.push(created);
+  if (idx >= 0) list[idx] = saved;
+  else list.push(saved);
+  if (USE_MOCK_DATA) syncSeed(saved);
   notify();
-  void persist(created);
-  syncSeed(created);
-  return created;
+  return saved;
 }
 
-export function setServiceActive(id: string, active: boolean): void {
+export async function setServiceActive(id: string, active: boolean): Promise<void> {
   const svc = getServices().find((s) => s.id === id);
-  if (!svc) return;
-  svc.active = active;
-  notify();
-  void persist(svc);
+  if (!svc) throw new Error('Serviço não encontrado.');
+  await upsertService({ ...svc, active });
 }
 
-export function deleteService(id: string): void {
+export async function deleteService(id: string): Promise<void> {
   const list = getServices();
   const idx = list.findIndex((s) => s.id === id);
-  if (idx < 0) return;
-  const [removed] = list.splice(idx, 1);
-  notify();
-  if (!/^(svc-|seed-)/.test(id)) {
-    void supabase.from('services').delete().eq('id', id);
+  if (idx < 0) throw new Error('Serviço não encontrado.');
+  if (!USE_MOCK_DATA) {
+    const shopId = await requireShopId();
+    const { data, error } = await supabase.from('services')
+      .delete().eq('id', id).eq('barbershop_id', shopId).select('id').maybeSingle();
+    if (error) throw error;
+    if (!data) throw new Error('Serviço não removido. Confira as permissões da conta.');
+  } else {
+    const seedIdx = seedServices.findIndex((s) => s.id === id);
+    if (seedIdx >= 0) seedServices.splice(seedIdx, 1);
   }
-  void removed;
+  const currentIdx = list.findIndex((s) => s.id === id);
+  if (currentIdx >= 0) list.splice(currentIdx, 1);
+  notify();
 }
 
 function formatDuration(minutes: number): string {
