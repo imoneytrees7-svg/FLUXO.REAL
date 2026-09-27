@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { calendarDatabase, calendarMember, createGoogleBookingEvent, isAllowedOrigin } from '@/lib/calendar-server';
+import { authorizedProfessional, calendarDatabase, calendarMember, createGoogleBookingEvent, isAllowedOrigin } from '@/lib/calendar-server';
 import { isUuid } from '@/lib/public-booking-server';
 
 export const runtime = 'nodejs';
@@ -18,6 +18,10 @@ export async function POST(request: NextRequest) {
       .select('id,professional_id,client_name,date_iso,time,duration_minutes,status,google_event_id,services(title)')
       .eq('id', id).eq('barbershop_id', member.shopId).maybeSingle();
     if (error || !booking) return NextResponse.json({ error: 'Agendamento não encontrado.' }, { status: 404 });
+    if (booking.professional_id && member.role === 'staff' &&
+        !await authorizedProfessional(booking.professional_id)) {
+      return NextResponse.json({ error: 'Profissional não autorizado.' }, { status: 403 });
+    }
     if (booking.google_event_id || !booking.professional_id ||
         !['agendado', 'confirmado'].includes(booking.status)) return NextResponse.json({ synced: false });
     const services = booking.services as unknown as { title: string } | null;

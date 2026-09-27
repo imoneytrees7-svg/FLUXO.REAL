@@ -5,7 +5,10 @@ O domínio canônico para a autorização é **https://fluxoreal.net.br**.
 ## 1. Banco de dados
 
 Execute a migration `supabase/migrations/20260926193000_google_calendar_connections_and_booking_integrity.sql`
-no projeto Supabase antes do deploy. Ela cria a tabela protegida de conexões,
+no projeto Supabase imediatamente antes de publicar a versão nova, depois de
+configurar as variáveis da seção 3. A migration e o deploy devem ser feitos em
+sequência, pois a versão anterior deixa de aceitar reservas públicas quando a
+migration remove a permissão de inserção anônima. Ela cria a tabela protegida de conexões,
 remove inserções anônimas diretas em `bookings` e impede reservas sobrepostas
 para o mesmo profissional. O backend de agendamentos exige a chave
 `SUPABASE_SERVICE_ROLE_KEY` configurada apenas na Vercel.

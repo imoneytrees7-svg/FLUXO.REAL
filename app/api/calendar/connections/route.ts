@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authorizedProfessional, calendarDatabase, calendarMember, getConnection } from '@/lib/calendar-server';
+import { authorizedProfessional, calendarDatabase, calendarMember, getConnection, isAllowedOrigin } from '@/lib/calendar-server';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -29,6 +29,9 @@ export async function GET() {
 }
 
 export async function DELETE(request: NextRequest) {
+  if (!isAllowedOrigin(request.headers.get('origin'))) {
+    return NextResponse.json({ error: 'Origem inválida.' }, { status: 403 });
+  }
   try {
     const professionalId = (await request.json().catch(() => null))?.professionalId;
     if (typeof professionalId !== 'string') return NextResponse.json({ error: 'Profissional inválido.' }, { status: 400 });
