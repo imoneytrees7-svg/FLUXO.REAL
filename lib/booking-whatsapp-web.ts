@@ -1,5 +1,5 @@
 import type { AdminAppointment } from '@/lib/booking-store';
-import { normalizePhoneDigits, whatsappDeepLink } from '@/lib/client-service';
+import { normalizePhoneDigits } from '@/lib/client-service';
 import type { ShopSettings } from '@/lib/settings-types';
 
 export const WHATSAPP_MESSAGE_FIELDS = [
@@ -36,5 +36,6 @@ export function bookingWhatsAppMessage(
 export function bookingWhatsAppUrl(appointment: AdminAppointment, shop: ShopSettings): string | null {
   const recipient = whatsappRecipient(appointment.phone);
   if (!recipient || !shop.whatsapp.trim() || !shop.whatsappMessageTemplate.trim()) return null;
-  return whatsappDeepLink(recipient, bookingWhatsAppMessage(shop.whatsappMessageTemplate, appointment, shop));
+  const message = bookingWhatsAppMessage(shop.whatsappMessageTemplate, appointment, shop);
+  return `https://web.whatsapp.com/send?phone=${recipient}&text=${encodeURIComponent(message)}`;
 }
