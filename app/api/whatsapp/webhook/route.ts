@@ -43,11 +43,15 @@ export async function POST(request: NextRequest) {
         if (!connection) continue;
         for (const delivery of change.value.statuses ?? []) {
           if (!delivery.id || !['sent', 'delivered', 'read', 'failed'].includes(delivery.status ?? '')) continue;
-          const { error } = await db.from('whatsapp_message_deliveries').upsert({
+          const { error: insertError } = await db.from('whatsapp_message_deliveries').upsert({
             meta_message_id: delivery.id, barbershop_id: connection.barbershop_id,
             status: delivery.status, updated_at: new Date().toISOString(),
-          }, { onConflict: 'meta_message_id' });
-          if (error) return new NextResponse('Could not store delivery status', { status: 503 });
+          }, { onConflict: 'meta_message_id', ignoreDuplicates: true });
+          if (insertError) return new NextResponse('Could not store delivery status', { status: 503 });
+          const { error } = await db.from('whatsapp_message_deliveries').update({
+            status: delivery.status, updated_at: new Date().toISOString(),
+          }).eq('meta_message_id', delivery.id).eq('barbershop_id', connection.barbershop_id);
+          if (error) return new NextResponse('Could not update delivery status', { status: 503 });
         }
       }
     }
