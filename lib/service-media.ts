@@ -47,7 +47,7 @@ async function uploadFile(
     contentType: file.type,
   });
   if (error) {
-    throw new UploadError('Falha no envio. Verifique a conexão e tente novamente.');
+    throw new UploadError(`Falha no envio da imagem: ${error.message}`);
   }
 
   const { data } = supabase.storage.from(BUCKET).getPublicUrl(path);
@@ -60,6 +60,10 @@ export async function uploadServiceCover(file: File): Promise<string> {
 
 export async function uploadBarberPhoto(file: File): Promise<string> {
   return uploadFile(file, 'barbers');
+}
+
+export async function uploadShopImage(file: File, kind: 'logo' | 'banner'): Promise<string> {
+  return uploadFile(file, kind);
 }
 
 export async function deleteStorageAsset(url: string): Promise<void> {
