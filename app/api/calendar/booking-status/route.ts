@@ -10,7 +10,7 @@ export async function POST(request: NextRequest) {
   if (!member) return NextResponse.json({ error: 'Não autorizado.' }, { status: 401 });
   const body = await request.json().catch(() => null);
   if (!body || typeof body.id !== 'string' || !isUuid(body.id) ||
-      !['agendado', 'confirmado', 'concluido', 'cancelado'].includes(body.status)) {
+      !['concluido', 'cancelado'].includes(body.status)) {
     return NextResponse.json({ error: 'Estado inválido.' }, { status: 400 });
   }
   try {
@@ -19,13 +19,27 @@ export async function POST(request: NextRequest) {
       .select('id, professional_id, google_event_id, status').eq('id', body.id)
       .eq('barbershop_id', member.shopId).maybeSingle();
     if (error || !booking) return NextResponse.json({ error: 'Agendamento não encontrado.' }, { status: 404 });
+    if (member.role === 'staff') {
+      if (!booking.professional_id) return NextResponse.json({ error: 'Profissional não autorizado.' }, { status: 403 });
+      const { data: professional, error: professionalError } = await db.from('professionals')
+        .select('email').eq('id', booking.professional_id).eq('barbershop_id', member.shopId).maybeSingle();
+      if (professionalError) throw professionalError;
+      if (!professional?.email || professional.email.toLowerCase() !== member.email.toLowerCase()) {
+        return NextResponse.json({ error: 'Profissional não autorizado.' }, { status: 403 });
+      }
+    }
+    if (!['agendado', 'confirmado'].includes(booking.status)) {
+      return NextResponse.json({ error: 'Este agendamento já foi concluído ou cancelado.' }, { status: 409 });
+    }
     if (body.status === 'cancelado' && booking.google_event_id && booking.professional_id) {
       await deleteGoogleBookingEvent(booking.professional_id, booking.google_event_id);
     }
-    const { error: updateError } = await db.from('bookings')
+    const { data: updated, error: updateError } = await db.from('bookings')
       .update({ status: body.status, google_event_id: body.status === 'cancelado' ? null : booking.google_event_id })
-      .eq('id', body.id).eq('barbershop_id', member.shopId);
+      .eq('id', body.id).eq('barbershop_id', member.shopId)
+      .in('status', ['agendado', 'confirmado']).select('id').maybeSingle();
     if (updateError) throw updateError;
+    if (!updated) return NextResponse.json({ error: 'Este agendamento já foi alterado.' }, { status: 409 });
     return NextResponse.json({ ok: true });
   } catch (error) {
     console.error('[calendar] booking status:', error);
