@@ -86,6 +86,7 @@ type ShopRow = {
   primary_color: string;
   phone: string | null;
   whatsapp: string | null;
+  whatsapp_message_template: string | null;
   instagram: string | null;
   address: string | null;
   city: string | null;
@@ -113,6 +114,8 @@ function mapShopRow(row: ShopRow): ShopSettings {
     tagline: defaults.tagline,
     slug: row.slug,
     phone: row.phone ?? defaults.phone,
+    whatsapp: row.whatsapp ?? '',
+    whatsappMessageTemplate: row.whatsapp_message_template ?? defaults.whatsappMessageTemplate,
     instagram: row.instagram ?? defaults.instagram,
     logoUrl: row.logo_url,
     bannerUrl: row.banner_url,
@@ -158,22 +161,24 @@ export async function saveShopSettings(
   values: Partial<ShopSettings>,
 ): Promise<ShopSettings> {
   const next: ShopSettings = { ...settings, ...values, primaryColor: normalizeHex(values.primaryColor ?? settings.primaryColor) };
-  applySettings(next);
 
   if (!USE_MOCK_DATA) {
     let shopId = myShopId;
     if (!shopId) {
-      const { data: rpc } = await supabase.rpc('get_my_barbershop');
+      const { data: rpc, error: rpcError } = await supabase.rpc('get_my_barbershop');
+      if (rpcError) throw rpcError;
       shopId = rpc && rpc.length > 0 ? (rpc[0].id as string) : null;
       if (shopId) myShopId = shopId;
     }
+
+    if (!shopId) throw new Error('Nenhuma barbearia vinculada a esta conta.');
 
     if (shopId) {
       const hours: Record<string, { open: boolean; start: string; end: string }> = {};
       for (const [k, v] of Object.entries(next.openingHours)) {
         hours[k] = { open: v.open, start: v.start, end: v.end };
       }
-      await supabase
+      const { data: updated, error } = await supabase
         .from('barbershops')
         .update({
           name: next.name,
@@ -181,13 +186,20 @@ export async function saveShopSettings(
           banner_url: next.bannerUrl,
           primary_color: next.primaryColor,
           phone: next.phone,
+          whatsapp: next.whatsapp,
+          whatsapp_message_template: next.whatsappMessageTemplate,
           instagram: next.instagram,
           address: next.address,
           opening_hours: hours,
         })
-        .eq('id', shopId);
+        .eq('id', shopId)
+        .select('id')
+        .single();
+      if (error) throw error;
+      if (!updated) throw new Error('Não foi possível confirmar a gravação das configurações.');
     }
   }
 
+  applySettings(next);
   return next;
 }
