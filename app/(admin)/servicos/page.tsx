@@ -19,6 +19,7 @@ import { notifySuccess, notifyError } from '@/lib/notify';
 import { TableRowsSkeleton } from '@/components/ui/skeletons';
 import { Scissors, Plus, Search, Pencil, Trash2, Percent, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { deleteServiceCover } from '@/lib/service-media';
 
 type FormTarget = { mode: 'new' } | { mode: 'edit'; service: BarberService };
 
@@ -54,40 +55,44 @@ export default function ServicosPage() {
     [items, query],
   );
 
-  const handleSave = (values: ServiceFormValues) => {
+  const handleSave = async (values: ServiceFormValues) => {
     const isEdit = formTarget?.mode === 'edit';
     try {
-      upsertService({
+      await upsertService({
         ...values,
         id: isEdit ? formTarget.service.id : undefined,
       });
+      if (isEdit && formTarget.service.image !== values.image) {
+        void deleteServiceCover(formTarget.service.image);
+      }
       notifySuccess(
         isEdit ? 'Serviço atualizado!' : 'Serviço cadastrado!',
         `${values.title} já aparece na vitrine de agendamento.`,
       );
-    } catch {
-      notifyError('Erro ao salvar serviço', 'Verifique os dados e tente novamente.');
+    } catch (error) {
+      notifyError('Erro ao salvar serviço', error instanceof Error ? error.message : 'Verifique os dados e tente novamente.');
+      throw error;
     }
   };
 
-  const handleToggleActive = (service: BarberService) => {
-    setServiceActive(service.id, !service.active);
-    notifySuccess(
-      service.active ? 'Serviço desativado.' : 'Serviço ativado!',
-      service.active
-        ? `${service.title} saiu da vitrine de agendamento.`
-        : `${service.title} está disponível para agendamento.`,
-    );
+  const handleToggleActive = async (service: BarberService) => {
+    try {
+      await setServiceActive(service.id, !service.active);
+      notifySuccess(!service.active ? 'Serviço desativado.' : 'Serviço ativado!');
+    } catch (error) {
+      notifyError('Erro ao alterar serviço', error instanceof Error ? error.message : 'Tente novamente.');
+    }
   };
 
   const handleDelete = async (service: BarberService) => {
     if (!confirm(`Excluir "${service.title}"? Esta ação não pode ser desfeita.`)) return;
     setDeletingId(service.id);
     try {
-      deleteService(service.id);
+      await deleteService(service.id);
+      void deleteServiceCover(service.image);
       notifySuccess('Serviço removido com sucesso.', `${service.title} não faz parte mais do catálogo.`);
-    } catch {
-      notifyError('Erro ao remover serviço', 'Tente novamente em instantes.');
+    } catch (error) {
+      notifyError('Erro ao remover serviço', error instanceof Error ? error.message : 'Tente novamente em instantes.');
     } finally {
       setDeletingId(null);
     }
@@ -149,7 +154,7 @@ export default function ServicosPage() {
               </span>
               {/* Active toggle chip */}
               <button
-                onClick={() => handleToggleActive(service)}
+                onClick={() => { void handleToggleActive(service); }}
                 className={cn(
                   'absolute top-3 right-3 z-10 flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-semibold backdrop-blur-sm transition-colors',
                   service.active

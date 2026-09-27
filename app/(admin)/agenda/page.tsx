@@ -3,7 +3,7 @@
 import { AppShell } from '@/components/layout/app-shell';
 import { useAdminDashboard, type AdminAppointment } from '@/hooks/use-admin-dashboard';
 import { getBookingStore } from '@/lib/booking-store';
-import { Scissors, User, Calendar as CalendarIcon, ChevronLeft, ChevronRight, Plus, Crown, Check, Share2, MessageCircle } from 'lucide-react';
+import { Scissors, User, Calendar as CalendarIcon, ChevronLeft, ChevronRight, Plus, Crown, Check, Share2, MessageCircle, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -15,6 +15,8 @@ import { ManualBookingDialog } from '@/components/booking/manual-booking-dialog'
 import { todayIso } from '@/lib/booking-store';
 import { bookingWhatsAppUrl } from '@/lib/booking-whatsapp-web';
 import { ManualWhatsAppDialog } from '@/components/booking/manual-whatsapp-dialog';
+import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { useAuth } from '@/hooks/use-auth';
 
 const statusConfig: Record<AdminAppointment['status'], { label: string; className: string }> = {
   agendado: { label: 'Agendado', className: 'bg-blue-50 text-blue-600' },
@@ -39,6 +41,7 @@ function dateLabel(dateIso: string): string {
 
 export default function AgendaPage() {
   const { appointments, loading } = useAdminDashboard();
+  const { user } = useAuth();
   const [filter, setFilter] = useState('all');
   const [selectedDate, setSelectedDate] = useState<string | null>(() => todayIso());
   const [copied, setCopied] = useState(false);
@@ -46,6 +49,8 @@ export default function AgendaPage() {
   const [barberVersion, setBarberVersion] = useState(0);
   const [bookingOpen, setBookingOpen] = useState(false);
   const [manualWhatsAppOpen, setManualWhatsAppOpen] = useState(false);
+  const [bookingToCancel, setBookingToCancel] = useState<AdminAppointment | null>(null);
+  const [canceling, setCanceling] = useState(false);
 
   useEffect(() => subscribeShopSettings(() => setShop(getShopSettings())), []);
   useEffect(() => subscribeBarbers(() => setBarberVersion((v) => v + 1)), []);
@@ -81,6 +86,20 @@ export default function AgendaPage() {
       notifySuccess('Agendamento concluído!', 'O serviço foi validado e entra no faturamento.');
     } catch {
       notifyError('Erro ao concluir agendamento', 'Tente novamente em instantes.');
+    }
+  };
+
+  const cancelAppointment = async () => {
+    if (!bookingToCancel || canceling) return;
+    setCanceling(true);
+    try {
+      await getBookingStore().updateStatus(bookingToCancel.id, 'cancelado');
+      setBookingToCancel(null);
+      notifySuccess('Horário cancelado', 'O horário foi liberado. Avise o cliente sobre o cancelamento.');
+    } catch (cause) {
+      notifyError('Erro ao cancelar agendamento', cause instanceof Error ? cause.message : 'Tente novamente em instantes.');
+    } finally {
+      setCanceling(false);
     }
   };
 
@@ -197,13 +216,15 @@ export default function AgendaPage() {
           ) : null}
           {sorted.map((apt) => {
             const status = statusConfig[apt.status];
+            const ownBooking = user?.role === 'owner' || (user?.role === 'staff' &&
+              getBarbers().some((barber) => barber.id === apt.professionalId && barber.email?.toLowerCase() === user.email.toLowerCase()));
             const whatsappUrl = apt.status === 'agendado' || apt.status === 'confirmado'
               ? bookingWhatsAppUrl(apt, shop)
               : null;
             return (
               <div
                 key={apt.id}
-                className="flex items-center gap-3 sm:gap-4 rounded-lg px-3 py-3 transition-colors hover:bg-zinc-50"
+                className="flex flex-wrap items-center gap-3 sm:gap-4 rounded-lg px-3 py-3 transition-colors hover:bg-zinc-50"
               >
                 <div className="flex flex-col items-center justify-center w-14 shrink-0">
                   <span className="font-display text-base font-700 text-chumbo-900 tnum">
@@ -255,15 +276,19 @@ export default function AgendaPage() {
                     <span className="hidden sm:inline">Enviar WhatsApp</span>
                   </a>
                 )}
-                {apt.status !== 'concluido' && apt.status !== 'cancelado' && (
-                  <button
-                    onClick={() => void completeAppointment(apt.id)}
-                    className="shrink-0 inline-flex items-center gap-1.5 rounded-lg bg-couro-600 px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-couro-700"
-                    title="Validar que o pagamento foi recebido no local"
-                  >
-                    <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
-                    Concluir
-                  </button>
+                {ownBooking && apt.status !== 'concluido' && apt.status !== 'cancelado' && (
+                  <div className="flex shrink-0 flex-wrap gap-2">
+                    <button type="button" onClick={() => setBookingToCancel(apt)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50"
+                      aria-label={`Cancelar agendamento de ${apt.client}`}>
+                      <X className="h-3.5 w-3.5" /> Cancelar
+                    </button>
+                    <button type="button" onClick={() => void completeAppointment(apt.id)}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-couro-600 px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-couro-700"
+                      title="Validar que o pagamento foi recebido no local">
+                      <Check className="h-3.5 w-3.5" strokeWidth={2.5} /> Concluir
+                    </button>
+                  </div>
                 )}
               </div>
             );
@@ -273,6 +298,24 @@ export default function AgendaPage() {
 
       <ManualBookingDialog open={bookingOpen} onOpenChange={setBookingOpen} />
       <ManualWhatsAppDialog open={manualWhatsAppOpen} onClose={() => setManualWhatsAppOpen(false)} shop={shop} />
+      <AlertDialog open={bookingToCancel !== null} onOpenChange={(open) => { if (!open && !canceling) setBookingToCancel(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Cancelar este agendamento?</AlertDialogTitle>
+            <AlertDialogDescription>
+              O horário de {bookingToCancel?.client} em {bookingToCancel?.dateIso ? dateLabel(bookingToCancel.dateIso) : ''} às {bookingToCancel?.time} ficará disponível novamente.
+              O evento será removido do Google Agenda se estiver sincronizado. Avise o cliente, pois esta ação não envia uma mensagem automaticamente.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={canceling}>Voltar</AlertDialogCancel>
+            <button type="button" disabled={canceling} onClick={() => void cancelAppointment()}
+              className="rounded-md bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50">
+              {canceling ? 'Cancelando...' : 'Confirmar cancelamento'}
+            </button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </AppShell>
   );
 }

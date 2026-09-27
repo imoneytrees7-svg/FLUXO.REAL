@@ -35,6 +35,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { notifySuccess, notifyError } from '@/lib/notify';
+import { uploadShopImage, deleteStorageAsset, UploadError } from '@/lib/service-media';
 import { bookingWhatsAppMessage, WHATSAPP_MESSAGE_FIELDS, whatsappRecipient } from '@/lib/booking-whatsapp-web';
 import { WhatsAppCloudConnection } from '@/components/settings/whatsapp-cloud-connection';
 import type { LucideIcon } from 'lucide-react';
@@ -44,6 +45,7 @@ const PRESET_COLORS = ['#D97706', '#B45309', '#DC2626', '#059669', '#0284C7', '#
 export default function ConfiguracoesPage() {
   const [shop, setShop] = useState<ShopSettings>(getShopSettings());
   const [saved, setSaved] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
   const logoInputRef = useRef<HTMLInputElement>(null);
   const bannerInputRef = useRef<HTMLInputElement>(null);
 
@@ -57,13 +59,20 @@ export default function ConfiguracoesPage() {
       openingHours: { ...prev.openingHours, [wd]: { ...prev.openingHours[wd], ...values } },
     }));
 
-  const readFileAsDataUrl = (file: File, apply: (dataUrl: string) => void) => {
-    const reader = new FileReader();
-    reader.onload = () => apply(String(reader.result ?? ''));
-    reader.readAsDataURL(file);
+  const handleShopImage = async (file: File, kind: 'logo' | 'banner') => {
+    setUploadingImage(true);
+    try {
+      const url = await uploadShopImage(file, kind);
+      patch(kind === 'logo' ? { logoUrl: url } : { bannerUrl: url });
+    } catch (error) {
+      notifyError('Erro ao enviar imagem', error instanceof UploadError ? error.message : 'Verifique o arquivo e tente novamente.');
+    } finally {
+      setUploadingImage(false);
+    }
   };
 
   const handleSave = async () => {
+    if (uploadingImage) return;
     if (shop.whatsapp.trim() && !whatsappRecipient(shop.whatsapp)) {
       notifyError('Número inválido', 'Informe o WhatsApp da barbearia com DDD, por exemplo (11) 99999-9999.');
       return;
@@ -73,17 +82,20 @@ export default function ConfiguracoesPage() {
       return;
     }
     try {
+      const previous = getShopSettings();
       const next = await saveShopSettings({
         ...shop,
         slug: slugify(shop.slug),
         primaryColor: isValidHex(shop.primaryColor) ? shop.primaryColor : '#D97706',
       });
       setShop(next);
+      if (previous.logoUrl && previous.logoUrl !== next.logoUrl) void deleteStorageAsset(previous.logoUrl);
+      if (previous.bannerUrl && previous.bannerUrl !== next.bannerUrl) void deleteStorageAsset(previous.bannerUrl);
       setSaved(true);
       notifySuccess('Configurações da barbearia atualizadas!');
       window.setTimeout(() => setSaved(false), 2500);
-    } catch {
-      notifyError('Erro ao salvar', 'Não foi possível salvar as configurações. Tente novamente.');
+    } catch (error) {
+      notifyError('Erro ao salvar', error instanceof Error ? error.message : 'Não foi possível salvar as configurações.');
     }
   };
 
@@ -247,6 +259,7 @@ export default function ConfiguracoesPage() {
               <button
                 type="button"
                 onClick={() => logoInputRef.current?.click()}
+                disabled={uploadingImage}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 px-3 py-2 text-sm font-medium text-zinc-600 transition-colors hover:bg-zinc-50"
               >
                 <Upload className="h-4 w-4" />
@@ -265,11 +278,11 @@ export default function ConfiguracoesPage() {
             <input
               ref={logoInputRef}
               type="file"
-              accept="image/*"
+              accept="image/jpeg,image/png,image/webp"
               className="hidden"
               onChange={(e) => {
                 const file = e.target.files?.[0];
-                if (file) readFileAsDataUrl(file, (url) => patch({ logoUrl: url }));
+                if (file) void handleShopImage(file, 'logo');
                 e.target.value = '';
               }}
             />
@@ -285,6 +298,7 @@ export default function ConfiguracoesPage() {
               <button
                 type="button"
                 onClick={() => bannerInputRef.current?.click()}
+                disabled={uploadingImage}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 px-3 py-2 text-sm font-medium text-zinc-600 transition-colors hover:bg-zinc-50"
               >
                 <Upload className="h-4 w-4" />
@@ -303,11 +317,11 @@ export default function ConfiguracoesPage() {
             <input
               ref={bannerInputRef}
               type="file"
-              accept="image/*"
+              accept="image/jpeg,image/png,image/webp"
               className="hidden"
               onChange={(e) => {
                 const file = e.target.files?.[0];
-                if (file) readFileAsDataUrl(file, (url) => patch({ bannerUrl: url }));
+                if (file) void handleShopImage(file, 'banner');
                 e.target.value = '';
               }}
             />
@@ -542,6 +556,7 @@ export default function ConfiguracoesPage() {
           </span>
           <button
             onClick={handleSave}
+            disabled={uploadingImage}
             className={cn(
               'shrink-0 rounded-lg px-5 py-2.5 text-sm font-semibold transition-colors',
               saved ? 'bg-emerald-600 text-white' : 'bg-couro-600 text-white hover:bg-couro-700',
@@ -572,3 +587,4 @@ function readableOnSafe(hex: string): string {
     return '#FFFFFF';
   }
 }
+
