@@ -12,13 +12,15 @@ export async function GET() {
   try { signup = metaSignupConfig(); } catch { /* unavailable until Meta app is configured */ }
   try {
     const connection = await getShopWhatsAppConnection(owner.shopId);
-    let templateStatus = connection?.template_status ?? null;
-    if (connection && templateStatus !== 'APPROVED') {
+    let templateStatus = connection?.token_expires_at && Date.parse(connection.token_expires_at) <= Date.now()
+      ? 'TOKEN_EXPIRED' : connection?.template_status ?? null;
+    if (connection && templateStatus !== 'APPROVED' && templateStatus !== 'TOKEN_EXPIRED') {
       try { templateStatus = await refreshBookingTemplate(owner.shopId, connection); }
       catch { /* retain the last verified status; Meta may be temporarily offline */ }
     }
     return NextResponse.json({ configured: Boolean(signup), signup, connection: connection
-      ? { phone: connection.display_phone_number, templateStatus, registrationStatus: connection.registration_status }
+      ? { phone: connection.display_phone_number, templateStatus, registrationStatus: connection.registration_status,
+          tokenExpiresAt: connection.token_expires_at }
       : null }, { headers: { 'Cache-Control': 'no-store' } });
   } catch {
     return NextResponse.json({ error: 'Não foi possível consultar a integração.' }, { status: 503 });

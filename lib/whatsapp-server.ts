@@ -11,6 +11,7 @@ type Connection = {
   phone_number_id: string;
   display_phone_number: string;
   access_token_ciphertext: string;
+  token_expires_at: string | null;
   template_status: string;
   registration_status: string;
 };
@@ -73,7 +74,7 @@ export async function metaRequest<T>(path: string, token: string, options?: { me
   return response.json() as Promise<T>;
 }
 
-export async function exchangeSignupCode(code: string): Promise<string> {
+export async function exchangeSignupCode(code: string): Promise<{ token: string; expiresAt: string | null }> {
   const { appId, appSecret, version } = metaConfig();
   const url = new URL(`https://graph.facebook.com/${version}/oauth/access_token`);
   url.searchParams.set('client_id', appId);
@@ -81,9 +82,11 @@ export async function exchangeSignupCode(code: string): Promise<string> {
   url.searchParams.set('code', code);
   const response = await fetch(url, { signal: AbortSignal.timeout(10000), cache: 'no-store' });
   if (!response.ok) throw new Error(`Não foi possível concluir a autorização na Meta (${response.status}).`);
-  const result = await response.json() as { access_token?: string };
+  const result = await response.json() as { access_token?: string; expires_in?: number };
   if (!result.access_token) throw new Error('Meta não retornou autorização para este número.');
-  return result.access_token;
+  const expiresAt = typeof result.expires_in === 'number' && result.expires_in > 0
+    ? new Date(Date.now() + result.expires_in * 1000).toISOString() : null;
+  return { token: result.access_token, expiresAt };
 }
 
 export async function verifiedMetaNumber(token: string, wabaId: string, phoneId: string): Promise<string> {
@@ -97,7 +100,7 @@ export async function verifiedMetaNumber(token: string, wabaId: string, phoneId:
 
 export async function getShopWhatsAppConnection(shopId: string): Promise<Connection | null> {
   const { data, error } = await calendarDatabase().from('whatsapp_connections')
-    .select('barbershop_id,waba_id,phone_number_id,display_phone_number,access_token_ciphertext,template_status,registration_status')
+    .select('barbershop_id,waba_id,phone_number_id,display_phone_number,access_token_ciphertext,token_expires_at,template_status,registration_status')
     .eq('barbershop_id', shopId).maybeSingle();
   if (error) throw error;
   return data as Connection | null;
@@ -129,6 +132,7 @@ export async function ensureBookingTemplate(token: string, wabaId: string): Prom
 }
 
 export async function refreshBookingTemplate(shopId: string, connection: Connection): Promise<string> {
+  if (connection.token_expires_at && Date.parse(connection.token_expires_at) <= Date.now()) return 'TOKEN_EXPIRED';
   const status = await ensureBookingTemplate(decryptToken(connection.access_token_ciphertext), connection.waba_id);
   if (status !== connection.template_status) {
     const { error } = await calendarDatabase().from('whatsapp_connections')
@@ -141,6 +145,7 @@ export async function refreshBookingTemplate(shopId: string, connection: Connect
 export async function bookingSender(shopId: string) {
   const connection = await getShopWhatsAppConnection(shopId);
   if (!connection || connection.registration_status !== 'registered') return null;
+  if (connection.token_expires_at && Date.parse(connection.token_expires_at) <= Date.now()) return null;
   const status = connection.template_status === 'APPROVED'
     ? 'APPROVED'
     : await refreshBookingTemplate(shopId, connection);

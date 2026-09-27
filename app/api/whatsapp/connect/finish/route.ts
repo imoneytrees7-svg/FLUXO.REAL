@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
   };
 
   try {
-    const token = await exchangeSignupCode(input.code);
+    const { token, expiresAt } = await exchangeSignupCode(input.code);
     // Never trust IDs received from postMessage: confirm the number belongs to the WABA
     // granted by the exchanged business token before persisting any connection.
     const displayNumber = await verifiedMetaNumber(token, input.wabaId, input.phoneId);
@@ -43,6 +43,7 @@ export async function POST(request: NextRequest) {
       barbershop_id: owner.shopId, waba_id: input.wabaId, phone_number_id: input.phoneId,
       display_phone_number: displayNumber,
       access_token_ciphertext: protectMetaToken(token),
+      token_expires_at: expiresAt,
       template_status: templateStatus, registration_status: 'pending', updated_at: new Date().toISOString(),
     }, { onConflict: 'barbershop_id' });
     if (error) throw error;

@@ -6,7 +6,7 @@ type SignupConfig = { appId: string; configId: string; version: string };
 type CloudStatus = {
   configured: boolean;
   signup: SignupConfig | null;
-  connection: { phone: string; templateStatus: string; registrationStatus: string } | null;
+  connection: { phone: string; templateStatus: string; registrationStatus: string; tokenExpiresAt: string | null } | null;
 };
 type MetaLoginResponse = { authResponse?: { code?: string } };
 type MetaSDK = {
@@ -178,11 +178,20 @@ export function WhatsAppCloudConnection() {
       <p className="mt-1 text-sm text-zinc-600">Cada barbearia autoriza o próprio número no cadastro oficial da Meta. O WhatsApp Web manual continua disponível na Agenda.</p>
       {status?.connection && <p className="mt-3 text-sm text-zinc-700">Número autorizado: <strong>{status.connection.phone}</strong> · {status.connection.registrationStatus !== 'registered'
         ? 'Registro do número pendente'
+        : status.connection.templateStatus === 'TOKEN_EXPIRED'
+          ? 'Autorização expirada; reconecte pela Meta'
         : status.connection.templateStatus === 'APPROVED'
           ? 'Confirmações automáticas prontas'
         : status.connection.templateStatus === 'NEEDS_TEMPLATE'
           ? 'Modelo de confirmação precisa de atenção na Meta'
           : `Modelo de confirmação: ${status.connection.templateStatus.toLowerCase()}`}</p>}
+      {status?.connection?.tokenExpiresAt && Date.parse(status.connection.tokenExpiresAt) - Date.now() < 7 * 86400000 && (
+        <p role="alert" className="mt-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+          {Date.parse(status.connection.tokenExpiresAt) <= Date.now()
+            ? 'A autorização da Meta expirou. Reconecte o WhatsApp para retomar as mensagens automáticas.'
+            : 'A autorização da Meta está perto de expirar. Reconecte o WhatsApp para evitar a interrupção das mensagens automáticas.'}
+        </p>
+      )}
       {status?.connection && status.connection.registrationStatus !== 'registered' && (
         <div className="mt-3 rounded-lg bg-amber-50 p-3">
           <label htmlFor="whatsapp-meta-pin" className="text-xs font-medium text-amber-900">Finalize o cadastro com o PIN de verificação em duas etapas do número na Meta (seis dígitos).</label>
