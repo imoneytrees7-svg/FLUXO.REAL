@@ -14,6 +14,7 @@ import { getBarbers, subscribeBarbers } from '@/lib/barber-service';
 import { ManualBookingDialog } from '@/components/booking/manual-booking-dialog';
 import { todayIso } from '@/lib/booking-store';
 import { bookingWhatsAppUrl } from '@/lib/booking-whatsapp-web';
+import { ManualWhatsAppDialog } from '@/components/booking/manual-whatsapp-dialog';
 
 const statusConfig: Record<AdminAppointment['status'], { label: string; className: string }> = {
   agendado: { label: 'Agendado', className: 'bg-blue-50 text-blue-600' },
@@ -44,6 +45,7 @@ export default function AgendaPage() {
   const [shop, setShop] = useState(getShopSettings());
   const [barberVersion, setBarberVersion] = useState(0);
   const [bookingOpen, setBookingOpen] = useState(false);
+  const [manualWhatsAppOpen, setManualWhatsAppOpen] = useState(false);
 
   useEffect(() => subscribeShopSettings(() => setShop(getShopSettings())), []);
   useEffect(() => subscribeBarbers(() => setBarberVersion((v) => v + 1)), []);
@@ -107,6 +109,11 @@ export default function AgendaPage() {
             Consulte os agendamentos de qualquer data.
           </p>
         </div>
+        <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={() => setManualWhatsAppOpen(true)}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-600 px-4 py-2.5 text-sm font-semibold text-emerald-400 hover:bg-emerald-600/10">
+          <MessageCircle className="h-4 w-4" /> Enviar mensagem manual
+        </button>
         <button
           onClick={() => setBookingOpen(true)}
           className="inline-flex items-center gap-1.5 rounded-lg bg-couro-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-couro-700 shrink-0"
@@ -114,6 +121,7 @@ export default function AgendaPage() {
           <Plus className="h-4 w-4" strokeWidth={2} />
           Novo Agendamento
         </button>
+        </div>
       </div>
 
       <div className="mb-5 flex items-center justify-between rounded-xl border border-chumbo-700 bg-chumbo-800 px-4 py-3">
@@ -264,6 +272,7 @@ export default function AgendaPage() {
       </div>
 
       <ManualBookingDialog open={bookingOpen} onOpenChange={setBookingOpen} />
+      <ManualWhatsAppDialog open={manualWhatsAppOpen} onClose={() => setManualWhatsAppOpen(false)} shop={shop} />
     </AppShell>
   );
 }
