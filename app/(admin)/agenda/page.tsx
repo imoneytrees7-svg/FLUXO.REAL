@@ -12,6 +12,7 @@ import { notifySuccess, notifyError } from '@/lib/notify';
 import { getShopSettings, subscribeShopSettings } from '@/lib/settings-service';
 import { getBarbers, subscribeBarbers } from '@/lib/barber-service';
 import { ManualBookingDialog } from '@/components/booking/manual-booking-dialog';
+import { todayIso } from '@/lib/booking-store';
 
 const statusConfig: Record<AdminAppointment['status'], { label: string; className: string }> = {
   agendado: { label: 'Agendado', className: 'bg-blue-50 text-blue-600' },
@@ -20,9 +21,24 @@ const statusConfig: Record<AdminAppointment['status'], { label: string; classNam
   cancelado: { label: 'Cancelado', className: 'bg-red-50 text-red-600' },
 };
 
+function moveDate(dateIso: string, days: number): string {
+  const date = new Date(`${dateIso}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+function dateLabel(dateIso: string): string {
+  if (dateIso === todayIso()) return 'Hoje';
+  if (dateIso === moveDate(todayIso(), 1)) return 'Amanhã';
+  return new Intl.DateTimeFormat('pt-BR', {
+    timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric',
+  }).format(new Date(`${dateIso}T12:00:00Z`));
+}
+
 export default function AgendaPage() {
   const { appointments, loading } = useAdminDashboard();
-  const [filter, setFilter] = useState('Todos');
+  const [filter, setFilter] = useState('all');
+  const [selectedDate, setSelectedDate] = useState<string | null>(() => todayIso());
   const [copied, setCopied] = useState(false);
   const [slug, setSlug] = useState(getShopSettings().slug);
   const [barberVersion, setBarberVersion] = useState(0);
@@ -34,8 +50,7 @@ export default function AgendaPage() {
   void barberVersion;
   const barberFilters = useMemo(() => {
     const active = getBarbers().filter((b) => b.active);
-    const names = active.map((b) => b.name.split(' ')[0]);
-    return ['Todos', ...names];
+    return [{ id: 'all', name: 'Todos' }, ...active.map((b) => ({ id: b.id, name: b.name }))];
   }, [barberVersion]);
 
   const copyPublicLink = async () => {
@@ -66,11 +81,14 @@ export default function AgendaPage() {
     }
   };
 
-  const filtered = appointments.filter(
-    (a) => filter === 'Todos' || a.professional === filter,
+  const filtered = appointments.filter((a) =>
+    (filter === 'all' || a.professionalId === filter) &&
+    (selectedDate === null || a.dateIso === selectedDate),
   );
 
-  const sorted = [...filtered].sort((a, b) => a.time.localeCompare(b.time));
+  const sorted = [...filtered].sort((a, b) =>
+    (selectedDate === null ? b.dateIso.localeCompare(a.dateIso) : 0) || a.time.localeCompare(b.time),
+  );
   const confirmedCount = sorted.filter((a) => a.status === 'confirmado').length;
 
   return (
@@ -85,7 +103,7 @@ export default function AgendaPage() {
             Agenda
           </h1>
           <p className="mt-1 text-sm text-zinc-400">
-            Motor de agendamentos e horários do dia.
+            Consulte os agendamentos de qualquer data.
           </p>
         </div>
         <button
@@ -98,33 +116,40 @@ export default function AgendaPage() {
       </div>
 
       <div className="mb-5 flex items-center justify-between rounded-xl border border-chumbo-700 bg-chumbo-800 px-4 py-3">
-        <button className="flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 hover:bg-chumbo-700 hover:text-white transition-colors">
+        <button type="button" aria-label="Dia anterior" onClick={() => setSelectedDate(moveDate(selectedDate ?? todayIso(), -1))} className="flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 hover:bg-chumbo-700 hover:text-white transition-colors">
           <ChevronLeft className="h-5 w-5" />
         </button>
         <div className="text-center">
-          <p className="font-display text-lg font-700 text-white">Hoje</p>
+          <p className="font-display text-lg font-700 text-white">{selectedDate ? dateLabel(selectedDate) : 'Todos os agendamentos'}</p>
           <p className="text-xs text-zinc-500">
             {sorted.length} agendamentos • {confirmedCount} confirmados
           </p>
         </div>
-        <button className="flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 hover:bg-chumbo-700 hover:text-white transition-colors">
+        <button type="button" aria-label="Próximo dia" onClick={() => setSelectedDate(moveDate(selectedDate ?? todayIso(), 1))} className="flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 hover:bg-chumbo-700 hover:text-white transition-colors">
           <ChevronRight className="h-5 w-5" />
         </button>
+      </div>
+
+      <div className="mb-5 flex flex-wrap items-center gap-2">
+        <label htmlFor="agenda-date" className="text-sm text-zinc-400">Escolha uma data:</label>
+        <input id="agenda-date" type="date" value={selectedDate ?? ''} onChange={(event) => setSelectedDate(event.target.value || null)} className="rounded-lg border border-chumbo-700 bg-chumbo-800 px-3 py-2 text-sm text-white [color-scheme:dark]" />
+        <button type="button" onClick={() => setSelectedDate(todayIso())} className="rounded-lg border border-chumbo-700 px-3 py-2 text-sm text-zinc-300">Hoje</button>
+        <button type="button" onClick={() => setSelectedDate(null)} className={cn('rounded-lg border px-3 py-2 text-sm', selectedDate === null ? 'border-couro-600 bg-couro-600 text-white' : 'border-chumbo-700 text-zinc-300')}>Todas as datas</button>
       </div>
 
       <div className="mb-5 flex items-center gap-2 overflow-x-auto scrollbar-chumbo pb-1">
         {barberFilters.map((b) => (
           <button
-            key={b}
-            onClick={() => setFilter(b)}
+            key={b.id}
+            onClick={() => setFilter(b.id)}
             className={cn(
               'shrink-0 rounded-lg px-4 py-2 text-sm font-medium transition-colors',
-              filter === b
+              filter === b.id
                 ? 'bg-couro-600 text-white'
                 : 'border border-chumbo-700 bg-chumbo-800 text-zinc-400 hover:text-zinc-200'
             )}
           >
-            {b}
+            {b.name}
           </button>
         ))}
       </div>
@@ -137,7 +162,7 @@ export default function AgendaPage() {
             appointments.length === 0 ? (
               <EmptyState
                 icon={CalendarIcon}
-                title="Nenhum agendamento para hoje."
+                title={selectedDate ? `Nenhum agendamento para ${dateLabel(selectedDate).toLowerCase()}.` : 'Nenhum agendamento encontrado.'}
                 description="Compartilhe seu link público para receber agendamentos!"
                 action={
                   <button
@@ -182,6 +207,7 @@ export default function AgendaPage() {
                     )}
                   </p>
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-zinc-500">
+                    {selectedDate === null && <span>{new Date(`${apt.dateIso}T12:00:00Z`).toLocaleDateString('pt-BR', { timeZone: 'UTC' })}</span>}
                     <span className="flex items-center gap-1">
                       <Scissors className="h-3 w-3" /> {apt.service}
                     </span>
