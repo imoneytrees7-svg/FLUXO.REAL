@@ -44,9 +44,6 @@ export default function ConfiguracoesPage() {
   const logoInputRef = useRef<HTMLInputElement>(null);
   const bannerInputRef = useRef<HTMLInputElement>(null);
 
-  const [cancellationFee, setCancellationFee] = useState('50');
-  const [cancellationWindow, setCancellationWindow] = useState('3');
-
   useEffect(() => subscribeShopSettings(() => setShop(getShopSettings())), []);
 
   const patch = (values: Partial<ShopSettings>) => setShop((prev) => ({ ...prev, ...values }));
@@ -88,7 +85,7 @@ export default function ConfiguracoesPage() {
     { id: 'local', label: 'Localização e Horários', icon: MapPin },
     { id: 'google', label: 'Google Calendar', icon: CalendarCheck },
     { id: 'pagamentos', label: 'Pagamentos', icon: CreditCard },
-    { id: 'cancelamento', label: 'Taxa de Cancelamento', icon: Percent },
+    { id: 'cancelamento', label: 'Cancelamento', icon: Percent },
   ];
 
   return (
@@ -475,55 +472,21 @@ export default function ConfiguracoesPage() {
         </div>
       </section>
 
-      {/* Section: Taxa de Cancelamento */}
+      {/* Section: Cancelamento */}
       <section id="cancelamento" className="rounded-2xl bg-white p-5 sm:p-6 shadow-card mb-6 animate-fade-in-up">
         <div className="mb-4 flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-chumbo-900 text-couro-300">
             <Percent className="h-5 w-5" strokeWidth={1.75} />
           </div>
           <div>
-            <h3 className="font-display text-xl font-700 text-chumbo-900">Taxa de Cancelamento</h3>
-            <p className="text-sm text-zinc-500">Política aplicada quando o cliente cancela fora da janela permitida.</p>
+            <h3 className="font-display text-xl font-700 text-chumbo-900">Cancelamento de reservas</h3>
+            <p className="text-sm text-zinc-500">Regra atual do cancelamento pelo link recebido pelo cliente.</p>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="mb-1.5 block text-sm font-medium text-zinc-700">
-              Janela para cancelamento gratuito (horas antes)
-            </label>
-            <div className="relative">
-              <input
-                type="number"
-                min="0"
-                value={cancellationWindow}
-                onChange={(e) => setCancellationWindow(e.target.value)}
-                className="w-full rounded-lg border border-zinc-200 px-3 py-2.5 pr-10 text-sm text-chumbo-900 tnum outline-none transition-colors focus:border-couro-500 focus:ring-1 focus:ring-couro-500"
-              />
-              <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-zinc-400">h</span>
-            </div>
-          </div>
-          <div>
-            <label className="mb-1.5 block text-sm font-medium text-zinc-700">
-              Taxa de retenção (%)
-            </label>
-            <div className="relative">
-              <input
-                type="number"
-                min="0"
-                max="100"
-                value={cancellationFee}
-                onChange={(e) => setCancellationFee(e.target.value)}
-                className="w-full rounded-lg border border-zinc-200 px-3 py-2.5 pr-10 text-sm text-chumbo-900 tnum outline-none transition-colors focus:border-couro-500 focus:ring-1 focus:ring-couro-500"
-              />
-              <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-zinc-400">%</span>
-            </div>
-          </div>
-        </div>
-
-        <p className="mt-3 text-xs text-zinc-500 leading-relaxed">
-          Clientes que cancelam com menos de {cancellationWindow}h de antecedência
-          pagam {cancellationFee}% do valor do serviço como taxa de retenção.
+        <p className="text-sm text-zinc-700">
+          O cliente pode cancelar online sem cobrança até <strong>3 horas antes</strong> do atendimento.
+          Após esse prazo, deve falar diretamente com a barbearia. Não há taxa de retenção automática.
         </p>
       </section>
 
@@ -565,4 +528,3 @@ function readableOnSafe(hex: string): string {
     return '#FFFFFF';
   }
 }
-

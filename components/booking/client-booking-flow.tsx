@@ -8,6 +8,7 @@ import type { BookingStep, PastAppointment, BookingBarber } from '@/lib/booking-
 import type { Service } from '@/lib/services-data';
 import type { Barber } from '@/lib/barber-types';
 import { confirmBooking } from '@/lib/booking-payment-service';
+import type { WhatsAppStatus } from '@/lib/booking-whatsapp';
 import { getBookingStore } from '@/lib/booking-store';
 import { bindFixedClient, isSlotBlocked } from '@/lib/booking-service';
 import { resolveCommissionForService } from '@/lib/financial-service';
@@ -129,6 +130,9 @@ export function ClientBookingFlow({
   const [showHistory, setShowHistory] = useState(false);
   const [clientName, setClientName] = useState('');
   const [clientPhone, setClientPhone] = useState('');
+  const [whatsappOptIn, setWhatsappOptIn] = useState(false);
+  const [whatsappStatus, setWhatsappStatus] = useState<WhatsAppStatus>('not_requested');
+  const [cancellationUrl, setCancellationUrl] = useState<string | null>(null);
   const [contactError, setContactError] = useState('');
   const [confirming, setConfirming] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
@@ -215,12 +219,16 @@ export function ClientBookingFlow({
             clientName: clientName.trim(),
             clientPhone: clientPhone.trim(),
             isVip: isVipAccess,
+            whatsappOptIn,
           }),
         });
         if (!response.ok) {
           const result = await response.json().catch(() => null);
           throw new Error(result?.error || 'Não foi possível concluir o agendamento.');
         }
+        const result = await response.json() as { whatsappStatus?: WhatsAppStatus; cancellationUrl?: string | null };
+        setWhatsappStatus(result.whatsappStatus ?? 'unavailable');
+        setCancellationUrl(result.cancellationUrl ?? null);
       } else {
         const commission = resolveCommissionForService(selectedService.id);
         const confirmation = confirmBooking(confirmationData);
@@ -266,7 +274,13 @@ export function ClientBookingFlow({
             Agendamento Confirmado!
           </h1>
           <p className="mt-2 text-sm text-zinc-400">
-            Seu horário foi reservado com sucesso. Você receberá uma confirmação em breve.
+            {whatsappStatus === 'accepted'
+              ? 'Seu horário está reservado. A confirmação foi aceita para envio pelo WhatsApp.'
+              : whatsappStatus === 'failed'
+                ? 'Seu horário está reservado, mas não conseguimos enviar a mensagem pelo WhatsApp. Guarde os dados abaixo.'
+                : whatsappStatus === 'unavailable' && whatsappOptIn
+                  ? 'Seu horário está reservado. O envio automático por WhatsApp ainda não está disponível.'
+                  : 'Seu horário está reservado. Guarde os dados abaixo.'}
           </p>
           <div className="mt-6 rounded-2xl border border-chumbo-700 bg-chumbo-900 p-5 text-left">
             <div className="space-y-2.5">
@@ -294,6 +308,12 @@ export function ClientBookingFlow({
               </div>
             </div>
           </div>
+          {cancellationUrl && (
+            <a href={cancellationUrl} referrerPolicy="no-referrer"
+              className="mt-5 block rounded-xl border border-chumbo-700 px-4 py-3 text-center text-sm font-semibold text-couro-300">
+              Cancelar com pelo menos 3 horas de antecedência
+            </a>
+          )}
           {onLogout && (
             <button
               onClick={onLogout}
@@ -867,6 +887,14 @@ export function ClientBookingFlow({
                   />
                 </div>
               </div>
+              {publicShopId && (
+                <label className="mt-4 flex items-start gap-2 text-xs text-zinc-300">
+                  <input type="checkbox" checked={whatsappOptIn} onChange={(event) => setWhatsappOptIn(event.target.checked)}
+                    className="mt-0.5 accent-amber-600" />
+                  Quero receber no WhatsApp a confirmação deste agendamento, com serviço, data,
+                  horário, profissional e link para cancelamento. O envio será feito pelo Fluxo Real.
+                </label>
+              )}
               {contactError && (
                 <p className="mt-3 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-medium text-red-400">
                   {contactError}
