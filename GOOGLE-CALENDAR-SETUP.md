@@ -4,14 +4,22 @@ O domínio canônico para a autorização é **https://fluxoreal.net.br**.
 
 ## 1. Banco de dados
 
-Execute a migration `supabase/migrations/20260926193000_google_calendar_connections_and_booking_integrity.sql`
-no projeto Supabase imediatamente antes de publicar a versão nova, depois de
-configurar as variáveis da seção 3. A migration e o deploy devem ser feitos em
-sequência, pois a versão anterior deixa de aceitar reservas públicas quando a
-migration remove a permissão de inserção anônima. Ela cria a tabela protegida de conexões,
-remove inserções anônimas diretas em `bookings` e impede reservas sobrepostas
-para o mesmo profissional. O backend de agendamentos exige a chave
-`SUPABASE_SERVICE_ROLE_KEY` configurada apenas na Vercel.
+Para uma instalação existente, faça a ativação em duas etapas para preservar os
+agendamentos durante o deploy:
+
+1. Antes do merge, crie somente a tabela protegida `google_calendar_connections`,
+   seus índices, RLS e permissões de `service_role`. No ambiente de produção
+   esta etapa foi registrada como `google_calendar_connections_additive`
+   (`20260927023519`). As permissões de reserva pública permanecem ativas.
+2. Publique a versão nova e confirme que o deploy está READY e que a rota
+   pública de agendamento responde.
+3. Execute a migration idempotente
+   `supabase/migrations/20260926193000_google_calendar_connections_and_booking_integrity.sql`
+   para remover a inserção anônima direta e instalar o bloqueio de reservas
+   sobrepostas. Confira que a reserva pelo endpoint novo continua funcionando.
+
+Em uma instalação nova e vazia, a migration completa pode ser aplicada antes
+do primeiro deploy. O backend exige `SUPABASE_SERVICE_ROLE_KEY` somente na Vercel.
 
 ## 2. Google Cloud
 
