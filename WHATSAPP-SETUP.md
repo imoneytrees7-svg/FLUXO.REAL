@@ -30,7 +30,7 @@ Não há modo de usar um número global para clientes de outras barbearias.
    `https://fluxoreal.net.br/api/whatsapp/webhook`, o mesmo token de verificação
    da variável `META_WEBHOOK_VERIFY_TOKEN`, assinar o campo **messages** e
    usar o App Secret para a verificação HMAC de eventos recebidos.
-4. Adicionar somente em **Vercel → Environment Variables → Production**:
+4. Para uso no domínio principal, adicionar em **Vercel → Environment Variables → Production**:
    `META_APP_ID`, `META_APP_SECRET`, `META_EMBEDDED_SIGNUP_CONFIG_ID`,
    `META_GRAPH_API_VERSION` (`vNN.N`), `META_WEBHOOK_VERIFY_TOKEN`,
    `WHATSAPP_TOKEN_KEY` (32 bytes em base64; gerar com `openssl rand -base64 32`)
@@ -38,9 +38,35 @@ Não há modo de usar um número global para clientes de outras barbearias.
    O segredo de cancelamento deve permanecer estável: trocá-lo invalida os links.
    Nenhuma destas variáveis usa o prefixo `NEXT_PUBLIC_`.
 5. Aplicar primeiro a migration
-   `supabase/migrations/20260927150327_whatsapp_connections_per_barbershop.sql`,
-   verificar RLS e publicar o código. Não é necessário inserir tokens da
+   `supabase/migrations/20260927150327_whatsapp_connections_per_barbershop.sql`
+   e `supabase/migrations/20260928000429_whatsapp_token_expiration.sql`,
+   verificar RLS e publicar o código. As duas migrations já foram aplicadas ao
+   projeto Supabase de produção; verificar o histórico antes de rodar novamente. Não é necessário inserir tokens da
    barbearia em variáveis da Vercel.
+
+## Teste da prévia PR #10 (não publicado no domínio principal)
+
+A branch `codex/whatsapp-per-barbershop-embedded-signup` possui deploy Preview
+protegido por autenticação da Vercel. `APP_ORIGIN`, `META_APP_ID`,
+`META_EMBEDDED_SIGNUP_CONFIG_ID`, `META_GRAPH_API_VERSION`,
+`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` e
+`NEXT_PUBLIC_SITE_URL` foram configuradas somente nessa branch. As chaves
+privadas continuam apenas em Production; portanto, **o botão não pode conectar
+um número nessa prévia até habilitar as credenciais necessárias no Preview**.
+Atribuir `META_APP_SECRET`, `WHATSAPP_TOKEN_KEY`,
+`BOOKING_CANCELLATION_SECRET`, `META_WEBHOOK_VERIFY_TOKEN` e
+`SUPABASE_SERVICE_ROLE_KEY` a esta branch daria à prévia acesso ao aplicativo
+Meta e ao banco de produção. Esta ampliação de acesso exige aprovação específica
+antes da alteração; nunca copiar valores para a documentação ou para o chat.
+As variáveis de ambiente alteradas só entram num novo deploy Preview.
+
+Para o login Google funcionar na prévia, autorizar o caminho exato `/auth/callback`
+do hostname da prévia na lista de redirects do Supabase Auth. Permitir também
+o hostname exato da prévia para o JavaScript SDK no aplicativo Meta. O dono
+precisará obter acesso à prévia protegida antes do teste. Sem essas permissões,
+não instruir o dono a conectar. O template de cancelamento aponta ao domínio
+principal: teste completo do link só é possível após disponibilizar a rota
+`/cancelar/[token]` também nesse domínio, com avaliação do impacto nas reservas.
 
 ## Proprietário da barbearia
 
