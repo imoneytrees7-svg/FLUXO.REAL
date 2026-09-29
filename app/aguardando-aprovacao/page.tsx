@@ -23,8 +23,8 @@ export default function AguardandoAprovacaoPage() {
       const u = await getSessionUser();
       setUser(u);
       setChecking(false);
-      if (u && (u.status === 'active' || u.role === 'client')) {
-        router.replace(u.role === 'client' ? '/agendar/barbearia-navalha' : '/admin/dashboard');
+      if (u && resolvePostLoginPath(u) !== '/aguardando-aprovacao') {
+        router.replace(resolvePostLoginPath(u));
         return;
       }
       attempts += 1;
@@ -130,3 +130,4 @@ export default function AguardandoAprovacaoPage() {
     </div>
   );
 }
+

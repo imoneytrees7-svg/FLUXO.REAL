@@ -11,13 +11,15 @@ export function resolvePostLoginPath(
   const safeRedirect = redirectTo?.startsWith('/') && !redirectTo.startsWith('//')
     ? redirectTo
     : null;
+  if (user.status === 'disabled') return '/login';
+  if (user.role === 'owner' && !user.barbershopId) return '/criar-barbearia';
   if (user.role === 'client') {
     return safeRedirect?.startsWith('/agendar/')
       ? safeRedirect
       : `/agendar/${DEFAULT_SHOP_SLUG_FALLBACK}`;
   }
   if (user.status === 'pending') return '/aguardando-aprovacao';
-  if (!user.barbershopId) return '/criar-barbearia';
+  if (!user.barbershopId) return '/aguardando-aprovacao';
   return safeRedirect && !safeRedirect.startsWith('/agendar/')
     && safeRedirect !== '/login' && safeRedirect !== '/entrar'
     ? safeRedirect

@@ -1,5 +1,7 @@
 'use client';
 
+import { resolvePostLoginPath } from './post-login-routing';
+
 import { supabase } from '@/lib/supabase';
 import type { User, UserRole } from './auth-types';
 import { USE_MOCK_DATA } from './config';
@@ -220,37 +222,6 @@ export async function createBarbershopForOwner(
   return data as string;
 }
 
-export type PendingProfile = {
-  id: string;
-  email: string;
-  fullName: string;
-  role: 'owner' | 'staff';
-  createdAt: string;
-};
-
-export async function listPendingProfiles(): Promise<PendingProfile[]> {
-  const { data, error } = await supabase
-    .from('profiles')
-    .select('id, email, full_name, role, created_at')
-    .in('role', ['owner', 'staff'])
-    .eq('status', 'pending')
-    .order('created_at');
-  if (error) return [];
-  // RLS only exposes pending profiles without a shop (or same-shop staff).
-  return (data ?? []).map((p) => ({
-    id: p.id,
-    email: p.email,
-    fullName: p.full_name || p.email.split('@')[0],
-    role: p.role as 'owner' | 'staff',
-    createdAt: p.created_at,
-  }));
-}
-
-export async function approveProfile(profileId: string): Promise<void> {
-  const { error } = await supabase.rpc('approve_shop_owner', { p_profile: profileId });
-  if (error) throw { message: 'Não foi possível aprovar. Tente novamente.' } as AuthErrorShape;
-}
-
 // ---- Staff invites (owner generates a link/code) ----
 
 export type StaffInvite = {
@@ -330,8 +301,5 @@ export async function getMyShop(): Promise<{
 }
 
 export function getRedirectPathForUser(user: User): string {
-  if (user.role === 'client') return '/agendar/barbearia-navalha';
-  if (user.status === 'pending') return '/aguardando-aprovacao';
-  if (!user.barbershopId) return '/criar-barbearia';
-  return '/admin/dashboard';
+  return resolvePostLoginPath(user);
 }

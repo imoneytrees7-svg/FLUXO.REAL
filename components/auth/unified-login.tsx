@@ -60,6 +60,10 @@ export function UnifiedLogin({
     void getSessionUser().then((user) => {
       console.log('[login] Sessão detectada no /login:', user ? { role: user.role, status: user.status, barbershopId: user.barbershopId } : null);
       if (!user) return;
+      if (user.status === 'disabled') {
+        setError('Esta conta está desativada. Entre em contato com o suporte.');
+        return;
+      }
       router.replace(resolvePostLoginPath(user, redirectTo));
       router.refresh();
     });
@@ -87,11 +91,12 @@ export function UnifiedLogin({
     try {
       if (tab === 'signin') {
         const user = await loginWithEmail(email, password);
+        if (user.status === 'disabled') throw new Error('Esta conta está desativada.');
         router.replace(resolvePostLoginPath(user, redirectTo));
         router.refresh();
       } else {
         const role: UserRole = accountType === 'owner' && inviteCode.trim() ? 'staff' : accountType;
-        const { user, pending } = await signUpWithEmail(
+        const { user } = await signUpWithEmail(
           email,
           password,
           name || email.split('@')[0],
@@ -122,11 +127,7 @@ export function UnifiedLogin({
           return;
         }
 
-        if (pending) {
-          router.replace('/aguardando-aprovacao');
-        } else {
-          router.replace(resolvePostLoginPath(user, redirectTo));
-        }
+        router.replace(resolvePostLoginPath(user, redirectTo));
         router.refresh();
       }
     } catch (err) {
@@ -402,3 +403,4 @@ export function UnifiedLogin({
     </div>
   );
 }
+
