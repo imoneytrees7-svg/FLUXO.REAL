@@ -90,7 +90,7 @@ export function UnifiedLogin({
         router.replace(resolvePostLoginPath(user, redirectTo));
         router.refresh();
       } else {
-        const role: UserRole = accountType;
+        const role: UserRole = accountType === 'owner' && inviteCode.trim() ? 'staff' : accountType;
         const { user, pending } = await signUpWithEmail(
           email,
           password,
@@ -98,8 +98,17 @@ export function UnifiedLogin({
           role,
         );
 
-        // Staff invite: redeem immediately when provided.
-        if (role === 'owner' && inviteCode.trim()) {
+        // Email confirmation may leave signUp without a session. The pending
+        // page lets staff enter the invite after confirming the email and signing in.
+        if (!(await getSessionUser())) {
+          setTab('signin');
+          setInfo(role === 'staff'
+            ? 'Conta criada. Confirme seu e-mail, faça login e informe novamente o código de convite para entrar na equipe.'
+            : 'Conta criada. Confirme seu e-mail e faça login para continuar.');
+          return;
+        }
+
+        if (role === 'staff') {
           const { redeemStaffInvite } = await import('@/lib/auth-service');
           const redeemed = await redeemStaffInvite(inviteCode);
           if (redeemed) {
@@ -107,7 +116,10 @@ export function UnifiedLogin({
             router.refresh();
             return;
           }
-          setInfo('Convite não válido — sua conta segue como pendente de aprovação.');
+          // Invalid or expired codes can be retried on the pending page.
+          router.replace('/aguardando-aprovacao');
+          router.refresh();
+          return;
         }
 
         if (pending) {
@@ -325,7 +337,7 @@ export function UnifiedLogin({
             <button
               type="button"
               onClick={() => void handleGoogle()}
-              disabled={googleLoading}
+              disabled={googleLoading || (tab === 'signup' && accountType === 'owner' && Boolean(inviteCode.trim()))}
               className="mt-4 flex w-full items-center justify-center gap-2.5 rounded-lg border border-chumbo-700 bg-chumbo-900 py-2.5 text-sm font-medium text-zinc-200 transition-colors hover:bg-chumbo-700 hover:text-white disabled:opacity-70"
             >
               {googleLoading ? (
@@ -350,7 +362,7 @@ export function UnifiedLogin({
                   />
                 </svg>
               )}
-              Entrar com Google
+              {tab === 'signup' && accountType === 'owner' && inviteCode.trim() ? 'Para usar convite, cadastre-se com e-mail' : 'Entrar com Google'}
             </button>
           )}
         </div>
