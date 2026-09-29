@@ -24,6 +24,14 @@ export default function CriarBarbeariaPage() {
         router.replace('/login');
         return;
       }
+      if (u.status === 'disabled') {
+        router.replace('/login');
+        return;
+      }
+      if (u.role === 'staff') {
+        router.replace('/aguardando-aprovacao');
+        return;
+      }
       if (u.role === 'client' && !ownerSignup) {
         router.replace('/agendar/barbearia-navalha');
         return;
@@ -60,8 +68,7 @@ export default function CriarBarbeariaPage() {
     setError('');
     try {
       await createBarbershopForOwner(slug, name.trim());
-      router.replace('/admin/dashboard');
-      router.refresh();
+      window.location.replace('/admin/dashboard');
     } catch (err) {
       const shape = err as { message?: string };
       setError(shape?.message || 'Não foi possível criar a barbearia.');

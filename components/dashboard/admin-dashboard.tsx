@@ -7,7 +7,6 @@ import { MovementChart } from '@/components/dashboard/movement-chart';
 import { RecentAppointments } from '@/components/dashboard/recent-appointments';
 import { TopBarbers } from '@/components/dashboard/top-barbers';
 import { OnboardingWidget } from '@/components/dashboard/onboarding-widget';
-import { ApprovalsWidget } from '@/components/dashboard/approvals-widget';
 import { useAdminDashboard } from '@/hooks/use-admin-dashboard';
 import { MetricCardSkeleton, ListRowSkeleton } from '@/components/ui/skeletons';
 import { DashboardEmptyState } from '@/components/dashboard/dashboard-empty-state';
@@ -31,7 +30,6 @@ export function AdminDashboard() {
         </div>
       )}
 
-      <ApprovalsWidget />
       <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2 text-sm text-zinc-400 mb-1">

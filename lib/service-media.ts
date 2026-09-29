@@ -9,14 +9,11 @@ const BARBER_SIZE = 400;
 
 export class UploadError extends Error {}
 
-let cachedShopId: string | null = null;
 
 async function resolveShopId(): Promise<string | null> {
-  if (cachedShopId) return cachedShopId;
   const { data, error } = await supabase.rpc('get_my_barbershop');
   if (error || !data || data.length === 0) return null;
-  cachedShopId = data[0].id as string;
-  return cachedShopId;
+  return data[0].id as string;
 }
 
 async function uploadFile(

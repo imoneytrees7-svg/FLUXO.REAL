@@ -23,25 +23,37 @@ export function AuthGate({
 
   useEffect(() => {
     let cancelled = false;
-    void getSessionUser().then((u) => {
-      console.log('[gate] AuthGate — perfil recebido:', u ? { role: u.role, status: u.status, barbershopId: u.barbershopId } : null);
+    let scope: string | undefined;
+    const check = async () => {
+      const u = await getSessionUser();
       if (cancelled) return;
+      const nextScope = JSON.stringify([u?.id, u?.role, u?.status, u?.barbershopId]);
+      if (scope !== undefined && scope !== nextScope) {
+        // Discard all module caches after a membership change or revocation.
+        window.location.reload();
+        return;
+      }
+      scope = nextScope;
       setUser(u);
       setReady(true);
-    });
+    };
+    const onFocus = () => { void check(); };
+    void check();
+    const timer = window.setInterval(onFocus, 30000);
+    window.addEventListener('focus', onFocus);
     return () => {
       cancelled = true;
+      window.clearInterval(timer);
+      window.removeEventListener('focus', onFocus);
     };
   }, []);
 
   useEffect(() => {
     if (!ready || !user) return;
-    if (requireAdmin && user.status === 'pending' && isBackofficeRole(user.role)) {
-      router.replace('/aguardando-aprovacao');
-    } else if (requireAdmin && !isBackofficeRole(user.role)) {
+    if (user.status === 'disabled' || (requireAdmin && (
+      !isBackofficeRole(user.role) || user.status !== 'active' || !user.barbershopId
+    ))) {
       router.replace(getRedirectPathForUser(user));
-    } else if (requireAdmin && isBackofficeRole(user.role) && user.status !== 'pending' && !user.barbershopId) {
-      router.replace('/criar-barbearia');
     }
   }, [ready, user, requireAdmin, router]);
 
@@ -54,6 +66,8 @@ export function AuthGate({
     console.log('[gate] AuthGate — sem usuário: exibindo tela de login (esse é o ponto do loop se a sessão existir mas o perfil falhar).');
     return <UnifiedLogin />;
   }
+
+  if (user.status === 'disabled') return <UnifiedLogin />;
 
   if (user.status === 'pending' && user.role !== 'client') {
     return <FullScreenLoader label="Aguardando aprovação..." />;

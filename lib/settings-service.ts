@@ -19,25 +19,6 @@ function notify() {
   listeners.forEach((l) => l());
 }
 
-function readLocalCache(): ShopSettings | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const raw = window.localStorage.getItem(LOCAL_CACHE_KEY);
-    return raw ? (JSON.parse(raw) as ShopSettings) : null;
-  } catch {
-    return null;
-  }
-}
-
-function writeLocalCache(next: ShopSettings): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(next));
-  } catch {
-    // quota or private mode — cache is best-effort only
-  }
-}
-
 function normalizeHex(hex: string): string {
   return isValidHexColor(hex) ? hex : defaultShopSettings().primaryColor;
 }
@@ -48,7 +29,6 @@ function isValidHexColor(hex: string): boolean {
 
 function applySettings(next: ShopSettings): void {
   settings = { ...next, primaryColor: normalizeHex(next.primaryColor) };
-  writeLocalCache(settings);
   notify();
 }
 
@@ -64,16 +44,13 @@ export function subscribeShopSettings(listener: Listener): () => void {
   };
 }
 
-// Loads local cache first (instant), then the database (source of truth).
+// Never reuse another account's settings from persistent browser storage.
 function start(): void {
   if (started) return;
   started = true;
-
-  const cached = readLocalCache();
-  if (cached) {
-    settings = { ...defaultShopSettings(), ...cached, primaryColor: normalizeHex(cached.primaryColor) };
+  if (typeof window !== 'undefined') {
+    try { window.localStorage.removeItem(LOCAL_CACHE_KEY); } catch { /* storage unavailable */ }
   }
-
   void loadFromDatabase();
 }
 
@@ -134,7 +111,12 @@ async function loadFromDatabase(): Promise<void> {
   try {
     const { data: rpc, error: rpcErr } = await supabase.rpc('get_my_barbershop');
     if (!rpcErr && rpc && rpc.length > 0) {
-      myShopId = rpc[0].id as string;
+      const nextShopId = rpc[0].id as string;
+      if (myShopId !== nextShopId && realtimeChannel) {
+        void supabase.removeChannel(realtimeChannel);
+        realtimeChannel = null;
+      }
+      myShopId = nextShopId;
       applySettings({ ...defaultShopSettings(), ...mapShopRow(rpc[0] as unknown as ShopRow) });
 
       if (!realtimeChannel) {
@@ -150,11 +132,13 @@ async function loadFromDatabase(): Promise<void> {
       return;
     }
 
-    // No barbershop linked to this user — keep defaults.
-    // Never fall back to an arbitrary shop (multi-tenant isolation).
   } catch {
-    // database unreachable — cache/defaults remain in use
+    // Fail closed: never retain settings from an unverified shop.
   }
+  myShopId = null;
+  if (realtimeChannel) void supabase.removeChannel(realtimeChannel);
+  realtimeChannel = null;
+  applySettings(defaultShopSettings());
 }
 
 export async function saveShopSettings(
@@ -163,12 +147,12 @@ export async function saveShopSettings(
   const next: ShopSettings = { ...settings, ...values, primaryColor: normalizeHex(values.primaryColor ?? settings.primaryColor) };
 
   if (!USE_MOCK_DATA) {
-    let shopId = myShopId;
-    if (!shopId) {
-      const { data: rpc, error: rpcError } = await supabase.rpc('get_my_barbershop');
-      if (rpcError) throw rpcError;
-      shopId = rpc && rpc.length > 0 ? (rpc[0].id as string) : null;
-      if (shopId) myShopId = shopId;
+    const { data: rpc, error: rpcError } = await supabase.rpc('get_my_barbershop');
+    if (rpcError) throw rpcError;
+    const shopId = rpc?.[0]?.id as string | undefined;
+    if (shopId !== myShopId) {
+      await loadFromDatabase();
+      throw new Error('A empresa da sessão mudou. Confira os dados antes de salvar novamente.');
     }
 
     if (!shopId) throw new Error('Nenhuma barbearia vinculada a esta conta.');

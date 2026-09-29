@@ -39,14 +39,11 @@ export function todayIso(): string {
   return `${d.getFullYear()}-${mm}-${dd}`;
 }
 
-let myShopId: string | null = null;
 
 export async function getMyShopId(): Promise<string | null> {
-  if (myShopId) return myShopId;
   const { data, error } = await supabase.rpc('get_my_barbershop');
   if (error || !data || data.length === 0) return null;
-  myShopId = data[0].id as string;
-  return myShopId;
+  return data[0].id as string;
 }
 
 class BookingStore {

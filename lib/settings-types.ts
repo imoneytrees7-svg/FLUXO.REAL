@@ -1,3 +1,4 @@
+import { USE_MOCK_DATA } from './config';
 import type { WeekDayIndex } from '@/lib/barber-types';
 
 export type DayHours = {
@@ -42,18 +43,18 @@ export function defaultOpeningHours(): Record<WeekDayIndex, DayHours> {
 
 export function defaultShopSettings(): ShopSettings {
   return {
-    name: 'Barbearia Navalha',
-    tagline: 'Estilo e precisão em cada corte',
-    slug: 'barbearia-navalha',
-    phone: '(11) 3456-7890',
+    name: USE_MOCK_DATA ? 'Barbearia Navalha' : '',
+    tagline: USE_MOCK_DATA ? 'Estilo e precisão em cada corte' : '',
+    slug: USE_MOCK_DATA ? 'barbearia-navalha' : '',
+    phone: USE_MOCK_DATA ? '(11) 3456-7890' : '',
     whatsapp: '',
     whatsappMessageTemplate: 'Olá {cliente}! Seu agendamento na {barbearia} está confirmado: {servico}, dia {data} às {hora}, com {profissional}. Endereço: {endereco}. Para cancelar, avise a barbearia com pelo menos 3 horas de antecedência pelo WhatsApp {contato}.',
-    instagram: 'https://instagram.com/barbearianavalha',
+    instagram: USE_MOCK_DATA ? 'https://instagram.com/barbearianavalha' : '',
     logoUrl: null,
     bannerUrl: null,
     primaryColor: '#D97706',
-    address: 'R. Augusta, 1200 - São Paulo, SP',
-    mapUrl: 'https://maps.google.com/?q=R.+Augusta,+1200+-+São+Paulo,+SP',
+    address: USE_MOCK_DATA ? 'R. Augusta, 1200 - São Paulo, SP' : '',
+    mapUrl: USE_MOCK_DATA ? 'https://maps.google.com/?q=R.+Augusta,+1200+-+São+Paulo,+SP' : '',
     openingHours: defaultOpeningHours(),
   };
 }

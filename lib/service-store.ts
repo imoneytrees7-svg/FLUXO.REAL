@@ -8,7 +8,6 @@ type Listener = () => void;
 
 let services: BarberService[] | null = null;
 let realtimeChannel: ReturnType<typeof supabase.channel> | null = null;
-let myShopId: string | null = null;
 const listeners = new Set<Listener>();
 
 function notify() {
@@ -23,11 +22,9 @@ function seedFromDefaults(): BarberService[] {
 }
 
 async function resolveShopId(): Promise<string | null> {
-  if (myShopId) return myShopId;
   const { data, error } = await supabase.rpc('get_my_barbershop');
   if (error || !data || data.length === 0) return null;
-  myShopId = data[0].id as string;
-  return myShopId;
+  return data[0].id as string;
 }
 
 async function requireShopId(): Promise<string> {
