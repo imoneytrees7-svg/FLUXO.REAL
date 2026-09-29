@@ -5,6 +5,8 @@ import {
   slotIsFree, validBookingDate,
 } from '@/lib/public-booking-server';
 import { shopEntitlements } from '@/lib/booking-entitlements';
+import { createCancellationToken } from '@/lib/booking-cancellation';
+import { sendBookingWhatsApp, type WhatsAppStatus } from '@/lib/booking-whatsapp';
 
 export const runtime = 'nodejs';
 
@@ -27,7 +29,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const db = calendarDatabase();
-    const { data: shop } = await db.from('barbershops').select('id').eq('id', shopId).maybeSingle();
+    const { data: shop } = await db.from('barbershops').select('id,name,address,city').eq('id', shopId).maybeSingle();
     if (!shop) return NextResponse.json({ error: 'Barbearia não encontrada.' }, { status: 404 });
     const access = await shopEntitlements(shopId);
     if (!access.bookable || (input.isVip === true && !access.vip)) {
@@ -68,6 +70,9 @@ export async function POST(request: NextRequest) {
         commission_pct: service.commission_pct,
         commission_amount: Math.round(Number(service.price) * service.commission_pct) / 100,
         is_vip: Boolean(input.isVip),
+        notes: input.whatsappOptIn === true
+          ? 'Cliente autorizou confirmação transacional por WhatsApp no agendamento público.'
+          : null,
       }).select('id').single();
       if (error) {
         if (error.code === '23P01') continue;
@@ -89,8 +94,24 @@ export async function POST(request: NextRequest) {
         // the deterministic Google event ID so a timeout does not duplicate it.
         console.error('[booking] calendar event pending:', calendarError);
       }
+      const cancellationToken = createCancellationToken(booking.id);
+      let whatsappStatus: WhatsAppStatus = 'not_requested';
+      if (input.whatsappOptIn === true) {
+        whatsappStatus = await sendBookingWhatsApp({
+          bookingId: booking.id, shopId,
+          phone, clientName: name, shopName: shop.name,
+          serviceTitle: service.title, dateIso, time,
+          professionalName: professional.name,
+          address: [shop.address, shop.city].filter(Boolean).join(', '),
+          cancellationToken,
+        });
+      }
       return NextResponse.json({
         bookingId: booking.id, professionalName: professional.name,
+        whatsappStatus,
+        cancellationUrl: cancellationToken
+          ? new URL(`/cancelar/${cancellationToken}`, process.env.APP_ORIGIN || 'https://fluxoreal.net.br').toString()
+          : null,
       }, { status: 201, headers: { 'Cache-Control': 'no-store' } });
     }
     return NextResponse.json({ error: 'Este horário acabou de ser reservado.' }, { status: 409 });
