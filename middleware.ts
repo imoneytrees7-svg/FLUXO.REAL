@@ -45,7 +45,7 @@ function isProtected(pathname: string): boolean {
 
 function createMiddlewareClient(
   request: NextRequest,
-  response: NextResponse,
+  setResponse: (cookies: { name: string; value: string; options?: any }[]) => void,
 ): SupabaseClient | null {
   if (!supabaseUrl || !supabaseAnonKey) return null;
   try {
@@ -56,9 +56,7 @@ function createMiddlewareClient(
         },
         setAll(cookiesToSet) {
           cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-          cookiesToSet.forEach(({ name, value, options }) =>
-            response.cookies.set(name, value, options),
-          );
+          setResponse(cookiesToSet);
         },
       },
     });
@@ -76,7 +74,13 @@ export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request });
 
   try {
-    const supabase = createMiddlewareClient(request, response);
+    const supabase = createMiddlewareClient(request, (cookiesToSet) => {
+      const previousCookies = response.cookies.getAll();
+      response = NextResponse.next({ request });
+      previousCookies.forEach((cookie) => response.cookies.set(cookie));
+      cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
+      response.headers.set('Cache-Control', 'private, no-store');
+    });
     if (!supabase) return response;
 
     const hasAuthCookies = request.cookies.getAll().some((c) =>
@@ -95,7 +99,10 @@ export async function middleware(request: NextRequest) {
     if (isProtected(pathname) && !user) {
       const loginUrl = new URL('/login', request.url);
       loginUrl.searchParams.set('redirect', pathname);
-      return NextResponse.redirect(loginUrl);
+      const redirect = NextResponse.redirect(loginUrl);
+      response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
+      redirect.headers.set('Cache-Control', 'private, no-store');
+      return redirect;
     }
   } catch (err) {
     console.error('[middleware] Falha inesperada — seguindo sem verificação:', err);

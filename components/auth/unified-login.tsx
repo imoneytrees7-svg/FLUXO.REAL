@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Mail, Lock, Eye, EyeOff, Loader2, User as UserIcon, Scissors, Ticket } from 'lucide-react';
 import { FluxoRealLogo } from '@/components/brand/fluxo-real-logo';
 import { cn } from '@/lib/utils';
-import { loginWithEmail, signUpWithEmail, loginWithGoogle, getSessionUser, isMockMode } from '@/lib/auth-service';
+import { loginWithEmail, signUpWithEmail, loginWithGoogle, getSessionUser, resendConfirmation, isMockMode } from '@/lib/auth-service';
 import { resolvePostLoginPath } from '@/lib/post-login-routing';
 import { USE_MOCK_DATA } from '@/lib/config';
 import type { UserRole } from '@/lib/auth-types';
@@ -92,8 +92,7 @@ export function UnifiedLogin({
       if (tab === 'signin') {
         const user = await loginWithEmail(email, password);
         if (user.status === 'disabled') throw new Error('Esta conta está desativada.');
-        router.replace(resolvePostLoginPath(user, redirectTo));
-        router.refresh();
+        window.location.assign(resolvePostLoginPath(user, redirectTo));
       } else {
         const role: UserRole = accountType === 'owner' && inviteCode.trim() ? 'staff' : accountType;
         const { user } = await signUpWithEmail(
@@ -109,7 +108,7 @@ export function UnifiedLogin({
           setTab('signin');
           setInfo(role === 'staff'
             ? 'Conta criada. Confirme seu e-mail, faça login e informe novamente o código de convite para entrar na equipe.'
-            : 'Conta criada. Confirme seu e-mail e faça login para continuar.');
+            : 'Verifique seu e-mail e a pasta de spam. Se já possui conta, entre com a forma usada no cadastro (Google ou senha).');
           return;
         }
 
@@ -127,8 +126,7 @@ export function UnifiedLogin({
           return;
         }
 
-        router.replace(resolvePostLoginPath(user, redirectTo));
-        router.refresh();
+        window.location.assign(resolvePostLoginPath(user, redirectTo));
       }
     } catch (err) {
       const shape = err as { message?: string };
@@ -310,6 +308,14 @@ export function UnifiedLogin({
                 {error}
               </p>
             )}
+            <button type="button" disabled={loading || !email.trim()} className="text-sm text-couro-400 disabled:opacity-50" onClick={async () => {
+              setLoading(true); setError(''); setInfo('');
+              try {
+                await resendConfirmation(email);
+                setInfo('Se houver confirmação pendente para este e-mail, você receberá as instruções. Verifique também o spam.');
+              } catch (err) { setError((err as Error).message || 'Não foi possível reenviar.'); }
+              finally { setLoading(false); }
+            }}>Reenviar confirmação de e-mail</button>
             {info && (
               <p className="rounded-lg border border-couro-500/30 bg-couro-600/10 px-3 py-2 text-xs font-medium text-couro-300">
                 {info}
