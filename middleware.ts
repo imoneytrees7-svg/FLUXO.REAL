@@ -26,14 +26,6 @@ const PROTECTED_PREFIXES = [
   '/aguardando-aprovacao',
 ];
 
-const PUBLIC_PREFIXES = [
-  '/login',
-  '/entrar',
-  '/agendar',
-  '/auth',
-  '/',
-];
-
 function isProtected(pathname: string): boolean {
   // /agendar is the public customer booking route — never protect it,
   // even though it shares a prefix stem with /agenda.
@@ -67,11 +59,18 @@ function createMiddlewareClient(
 
 // Refreshes the Supabase auth cookies on every request and bounces signed-out
 // users away from protected routes — server-side, before any page renders.
-// Never throws: any failure degrades to letting the request through untouched.
+// Public pages remain available during auth outages. Protected pages fail
+// closed with 503 when the session cannot be verified.
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   let response = NextResponse.next({ request });
+
+  const unavailable = () => {
+    const blocked = NextResponse.json({ error: 'Autenticação temporariamente indisponível.' }, { status: 503 });
+    blocked.headers.set('Cache-Control', 'private, no-store');
+    return blocked;
+  };
 
   try {
     const supabase = createMiddlewareClient(request, (cookiesToSet) => {
@@ -81,7 +80,7 @@ export async function middleware(request: NextRequest) {
       cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
       response.headers.set('Cache-Control', 'private, no-store');
     });
-    if (!supabase) return response;
+    if (!supabase) return isProtected(pathname) ? unavailable() : response;
 
     const hasAuthCookies = request.cookies.getAll().some((c) =>
       c.name.startsWith('sb-') && (c.name.endsWith('-auth-token') || c.name.endsWith('-auth-token.0')),
@@ -105,7 +104,8 @@ export async function middleware(request: NextRequest) {
       return redirect;
     }
   } catch (err) {
-    console.error('[middleware] Falha inesperada — seguindo sem verificação:', err);
+    console.error('[middleware] Falha inesperada ao verificar sessão:', err);
+    if (isProtected(pathname)) return unavailable();
   }
 
   return response;

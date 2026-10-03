@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { calendarDatabase, calendarMember, deleteGoogleBookingEvent, isAllowedOrigin } from '@/lib/calendar-server';
 import { isUuid } from '@/lib/public-booking-server';
+import { readLimitedJson } from '@/lib/request-body';
 
 export const runtime = 'nodejs';
 
@@ -8,8 +9,10 @@ export async function POST(request: NextRequest) {
   if (!isAllowedOrigin(request.headers.get('origin'))) return NextResponse.json({ error: 'Origem inválida.' }, { status: 403 });
   const member = await calendarMember();
   if (!member) return NextResponse.json({ error: 'Não autorizado.' }, { status: 401 });
-  const body = await request.json().catch(() => null);
-  if (!body || typeof body.id !== 'string' || !isUuid(body.id) ||
+  const parsed = await readLimitedJson(request, 8 * 1024);
+  if (!parsed.ok) return NextResponse.json({ error: 'Solicitação inválida.' }, { status: parsed.status });
+  const body = parsed.value as { id?: unknown; status?: unknown } | null;
+  if (!body || typeof body.id !== 'string' || !isUuid(body.id) || typeof body.status !== 'string' ||
       !['concluido', 'cancelado'].includes(body.status)) {
     return NextResponse.json({ error: 'Estado inválido.' }, { status: 400 });
   }

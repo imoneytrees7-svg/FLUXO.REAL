@@ -69,7 +69,7 @@ function decryptToken(value: string): string {
 }
 
 export async function calendarMember() {
-  const client = createSupabaseServerClient();
+  const client = await createSupabaseServerClient();
   const { data: auth, error } = await client.auth.getUser();
   if (error || !auth.user) return null;
   const { data: profile } = await client.from('profiles')

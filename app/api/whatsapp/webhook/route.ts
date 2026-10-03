@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { calendarDatabase } from '@/lib/calendar-server';
+import { readLimitedBody } from '@/lib/request-body';
 
 export const runtime = 'nodejs';
 
@@ -16,7 +17,9 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const appSecret = process.env.META_APP_SECRET;
   const signature = request.headers.get('x-hub-signature-256');
-  const rawBody = Buffer.from(await request.arrayBuffer());
+  const body = await readLimitedBody(request, 1024 * 1024);
+  if (!body.ok) return new NextResponse('Request body too large or invalid', { status: body.status });
+  const rawBody = body.body;
   const expected = appSecret && `sha256=${createHmac('sha256', appSecret).update(rawBody).digest('hex')}`;
   if (!expected || !signature || signature.length !== expected.length ||
       !timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) {

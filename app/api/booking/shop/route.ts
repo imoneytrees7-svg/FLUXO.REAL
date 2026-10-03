@@ -1,0 +1,88 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { calendarDatabase } from '@/lib/calendar-server';
+import { consumeRequestLimit, rateLimitedResponse } from '@/lib/api-rate-limit';
+import { defaultWeekSchedule, initialsFromName, type Barber } from '@/lib/barber-types';
+import type { Service } from '@/lib/services-data';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+function formatDuration(minutes: number) {
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  const remainder = minutes % 60;
+  return remainder ? `${hours}h ${remainder}min` : `${hours}h`;
+}
+
+export async function GET(request: NextRequest) {
+  const slug = request.nextUrl.searchParams.get('slug')?.trim().toLowerCase() ?? '';
+  if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(slug)) {
+    return NextResponse.json({ error: 'Link inválido.' }, { status: 400 });
+  }
+
+  try {
+    if (!await consumeRequestLimit(request, {
+      scope: 'booking-shop-data', shopId: 'public', maxHits: 60, windowSeconds: 60,
+    })) return rateLimitedResponse(60);
+
+    const db = calendarDatabase();
+    const { data: shop, error: shopError } = await db.from('barbershops')
+      .select('id,name,slug,logo_url,banner_url,primary_color,address')
+      .eq('slug', slug).maybeSingle();
+    if (shopError) throw shopError;
+    if (!shop) return NextResponse.json({ error: 'Empresa não encontrada.' }, { status: 404 });
+
+    const [{ data: professionals, error: professionalError }, { data: services, error: serviceError }] = await Promise.all([
+      db.from('professionals')
+        .select('id,name,specialty,photo_url,only_fixed_clients')
+        .eq('barbershop_id', shop.id).eq('active', true).order('name'),
+      db.from('services')
+        .select('id,title,description,category,duration_minutes,price,image_url,active,sort_order')
+        .eq('barbershop_id', shop.id).eq('active', true).order('sort_order'),
+    ]);
+    if (professionalError) throw professionalError;
+    if (serviceError) throw serviceError;
+
+    const safeProfessionals: Barber[] = (professionals ?? []).map((row) => ({
+      id: row.id,
+      name: row.name,
+      specialty: row.specialty,
+      photoUrl: row.photo_url ?? undefined,
+      email: '',
+      active: true,
+      slotMinutes: 30,
+      onlyFixedClients: row.only_fixed_clients,
+      schedule: defaultWeekSchedule(),
+      blocks: [],
+      initials: initialsFromName(row.name),
+    }));
+    const safeServices: Service[] = (services ?? []).map((row) => ({
+      id: row.id,
+      title: row.title,
+      description: row.description,
+      category: row.category,
+      durationMinutes: row.duration_minutes,
+      duration: formatDuration(row.duration_minutes),
+      price: Number(row.price),
+      image: row.image_url ?? '',
+    }));
+
+    return NextResponse.json({
+      shop: {
+        id: shop.id,
+        name: shop.name,
+        slug: shop.slug,
+        tagline: '',
+        logoUrl: shop.logo_url,
+        bannerUrl: shop.banner_url,
+        primaryColor: shop.primary_color ?? '#b8873b',
+        address: shop.address ?? '',
+      },
+      professionals: safeProfessionals,
+      services: safeServices,
+    }, { headers: { 'Cache-Control': 'private, no-store' } });
+  } catch (error) {
+    console.error('[booking] public shop data:', error instanceof Error ? error.message : 'unknown error');
+    return NextResponse.json({ error: 'Não foi possível carregar o agendamento.' }, { status: 503 });
+  }
+}

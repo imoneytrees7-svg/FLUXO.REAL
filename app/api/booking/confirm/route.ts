@@ -6,6 +6,8 @@ import {
   slotIsFree, validBookingDate,
 } from '@/lib/public-booking-server';
 import { shopEntitlements } from '@/lib/booking-entitlements';
+import { consumeRequestLimit, rateLimitedResponse } from '@/lib/api-rate-limit';
+import { readLimitedJson } from '@/lib/request-body';
 
 export const runtime = 'nodejs';
 
@@ -13,10 +15,19 @@ export async function POST(request: NextRequest) {
   if (!isAllowedOrigin(request.headers.get('origin'))) {
     return NextResponse.json({ error: 'Origem inválida.' }, { status: 403 });
   }
-  const input = await request.json().catch(() => null);
+  const parsed = await readLimitedJson(request, 16 * 1024);
+  if (!parsed.ok) return NextResponse.json(
+    { error: parsed.status === 413 ? 'A solicitação é muito grande.' : 'JSON inválido.' },
+    { status: parsed.status },
+  );
+  if (!parsed.value || typeof parsed.value !== 'object' || Array.isArray(parsed.value)) {
+    return NextResponse.json({ error: 'Dados do agendamento inválidos.' }, { status: 400 });
+  }
+  const input = parsed.value as Record<string, unknown>;
   const shopId = input?.shopId, serviceId = input?.serviceId;
   const dateIso = input?.dateIso, time = input?.time;
-  const name = input?.clientName?.trim(), phone = input?.clientPhone?.replace(/\D/g, '');
+  const name = typeof input?.clientName === 'string' ? input.clientName.trim() : null;
+  const phone = typeof input?.clientPhone === 'string' ? input.clientPhone.replace(/\D/g, '') : null;
   if (typeof shopId !== 'string' || !isUuid(shopId) ||
       typeof serviceId !== 'string' || !isUuid(serviceId) ||
       typeof dateIso !== 'string' || !validBookingDate(dateIso) ||
@@ -27,8 +38,15 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    if (!await consumeRequestLimit(request, {
+      scope: 'booking-confirm-ip', shopId: 'public', maxHits: 30, windowSeconds: 3600,
+    })) return rateLimitedResponse(3600);
+    if (!await consumeRequestLimit(request, {
+      scope: 'booking-confirm-phone', shopId, subject: phone, maxHits: 8, windowSeconds: 3600,
+    })) return rateLimitedResponse(3600);
     const db = calendarDatabase();
-    const { data: { user: customer }, error: customerError } = await createSupabaseServerClient().auth.getUser();
+    const serverClient = await createSupabaseServerClient();
+    const { data: { user: customer }, error: customerError } = await serverClient.auth.getUser();
     const customerId = !customerError && customer && !customer.is_anonymous ? customer.id : null;
     const { data: shop } = await db.from('barbershops').select('id').eq('id', shopId).maybeSingle();
     if (!shop) return NextResponse.json({ error: 'Barbearia não encontrada.' }, { status: 404 });

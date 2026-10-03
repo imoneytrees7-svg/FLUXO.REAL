@@ -1,14 +1,11 @@
 'use client';
 
 import { Suspense, useEffect, useState, useMemo } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { ClientBookingFlow } from '@/components/booking/client-booking-flow';
 import {
-  fetchShopBySlug,
-  fetchPublicProfessionals,
-  fetchPublicServices,
   toBookingBarber,
-  type PublicShop,
+  type PublicBookingData,
 } from '@/lib/public-booking-data';
 import type { Barber } from '@/lib/barber-types';
 import type { BookingBarber } from '@/lib/booking-types';
@@ -18,10 +15,11 @@ import { getSessionUser, signOutUser } from '@/lib/auth-service';
 
 type LoadState = {
   loading: boolean;
-  shop: PublicShop | null;
+  shop: PublicBookingData['shop'] | null;
   professionals: Barber[];
   services: Service[];
   notFound: boolean;
+  unavailable: boolean;
 };
 
 function usePublicBookingData(slug: string): LoadState {
@@ -31,33 +29,25 @@ function usePublicBookingData(slug: string): LoadState {
     professionals: [],
     services: [],
     notFound: false,
+    unavailable: false,
   });
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      // Try the database first (production shops).
-      const shop = await fetchShopBySlug(slug);
-      if (cancelled) return;
-
-      if (!shop) {
-        setState({ loading: false, shop: null, professionals: [], services: [], notFound: true });
-        return;
+      try {
+        const response = await fetch(`/api/booking/shop?slug=${encodeURIComponent(slug)}`, { cache: 'no-store' });
+        if (cancelled) return;
+        if (response.status === 404) {
+          setState({ loading: false, shop: null, professionals: [], services: [], notFound: true, unavailable: false });
+          return;
+        }
+        if (!response.ok) throw new Error('Public booking data request failed');
+        const result = await response.json() as PublicBookingData;
+        setState({ loading: false, ...result, notFound: false, unavailable: false });
+      } catch {
+        if (!cancelled) setState({ loading: false, shop: null, professionals: [], services: [], notFound: false, unavailable: true });
       }
-
-      const [professionals, services] = await Promise.all([
-        fetchPublicProfessionals(shop.id),
-        fetchPublicServices(shop.id),
-      ]);
-      if (cancelled) return;
-
-      setState({
-        loading: false,
-        shop,
-        professionals,
-        services,
-        notFound: false,
-      });
     })();
     return () => { cancelled = true; };
   }, [slug]);
@@ -118,6 +108,14 @@ function BookingPageContent({ slug }: { slug: string }) {
   }
 
   if (data.notFound || !data.shop) {
+    if (data.unavailable) {
+      return (
+        <div className="flex min-h-screen flex-col items-center justify-center bg-chumbo-950 px-4 text-center">
+          <h1 className="font-display text-2xl font-800 text-white">Agendamento temporariamente indisponível</h1>
+          <p className="mt-2 max-w-sm text-sm text-zinc-500">Atualize a página em alguns instantes ou fale diretamente com a empresa.</p>
+        </div>
+      );
+    }
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-chumbo-950 px-4 text-center">
         <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-chumbo-800">
@@ -152,11 +150,8 @@ function BookingPageContent({ slug }: { slug: string }) {
   );
 }
 
-export default function CustomerBookingPage({
-  params,
-}: {
-  params: { slug: string };
-}) {
+export default function CustomerBookingPage() {
+  const { slug } = useParams<{ slug: string }>();
   return (
     <Suspense
       fallback={
@@ -168,7 +163,7 @@ export default function CustomerBookingPage({
         </div>
       }
     >
-      <BookingPageContent key={params.slug} slug={params.slug} />
+      <BookingPageContent key={slug} slug={slug} />
     </Suspense>
   );
 }

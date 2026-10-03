@@ -74,7 +74,7 @@ export default function LinksPage() {
           <p className="font-semibold text-couro-300 mb-1">Como funciona</p>
           <p>
             O Link Universal é o link público da barbearia, ideal para redes
-            sociais. Quando você ativa a chave "Trancar Agenda" de um
+            sociais. Quando você ativa a chave &quot;Trancar Agenda&quot; de um
             profissional, ele desaparece do link público e passa a atender
             apenas via Link VIP, compartilhado diretamente com seus clientes fixos.
           </p>
