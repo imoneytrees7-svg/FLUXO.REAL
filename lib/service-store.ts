@@ -130,6 +130,9 @@ export function getActiveServices(): Service[] {
 export async function upsertService(
   values: ServiceFormValues & { id?: string },
 ): Promise<BarberService> {
+  if (!Number.isInteger(values.durationMinutes) || values.durationMinutes < 5 || values.durationMinutes > 2147483647) {
+    throw new Error('Informe uma duração inteira de pelo menos 5 minutos.');
+  }
   const list = getServices();
   const idx = values.id ? list.findIndex((s) => s.id === values.id) : -1;
   if (values.id && idx < 0) throw new Error('Serviço não encontrado. Recarregue a página.');
@@ -234,3 +237,4 @@ function syncSeed(updated: BarberService): void {
     });
   }
 }
+
