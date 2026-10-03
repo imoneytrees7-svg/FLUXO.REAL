@@ -1,3 +1,4 @@
+import { createSupabaseServerClient } from '@/lib/supabase-server';
 import { NextRequest, NextResponse } from 'next/server';
 import { calendarDatabase, createGoogleBookingEvent, isAllowedOrigin } from '@/lib/calendar-server';
 import {
@@ -27,6 +28,8 @@ export async function POST(request: NextRequest) {
 
   try {
     const db = calendarDatabase();
+    const { data: { user: customer }, error: customerError } = await createSupabaseServerClient().auth.getUser();
+    const customerId = !customerError && customer && !customer.is_anonymous ? customer.id : null;
     const { data: shop } = await db.from('barbershops').select('id').eq('id', shopId).maybeSingle();
     if (!shop) return NextResponse.json({ error: 'Barbearia não encontrada.' }, { status: 404 });
     const access = await shopEntitlements(shopId);
@@ -72,6 +75,11 @@ export async function POST(request: NextRequest) {
       if (error) {
         if (error.code === '23P01') continue;
         throw error;
+      }
+      if (customerId) {
+        const { error: historyError } = await db.from('booking_customer_accounts')
+          .insert({ booking_id: booking.id, user_id: customerId });
+        if (historyError) console.error('[booking] history association failed:', historyError.code);
       }
       try {
         const eventId = await createGoogleBookingEvent({

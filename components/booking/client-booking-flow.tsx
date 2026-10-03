@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { generateDaySlots, pastAppointments } from '@/lib/booking-data';
+import { generateDaySlots } from '@/lib/booking-data';
 import { getActiveServices, subscribeServices } from '@/lib/service-store';
 import type { BookingStep, PastAppointment, BookingBarber } from '@/lib/booking-types';
 import type { Service } from '@/lib/services-data';
@@ -12,6 +12,9 @@ import { getBookingStore } from '@/lib/booking-store';
 import { bindFixedClient, isSlotBlocked } from '@/lib/booking-service';
 import { resolveCommissionForService } from '@/lib/financial-service';
 import { useSlotAvailability } from '@/hooks/use-booking-routing';
+import { supabase } from '@/lib/supabase';
+import { defaultShopSettings } from '@/lib/settings-types';
+import type { PublicShop } from '@/lib/public-booking-data';
 import { getShopSettings, subscribeShopSettings } from '@/lib/settings-service';
 import { shade, readableOn, hexToRgba } from '@/lib/color';
 import { notifySuccess, notifyError } from '@/lib/notify';
@@ -43,6 +46,7 @@ type ClientBookingFlowProps = {
   shopName: string;
   shopTagline: string;
   publicShopId?: string;
+  publicShop?: PublicShop;
   publicBarbers?: Barber[];
   isVipAccess: boolean;
   preselectedBarber: BookingBarber | null;
@@ -56,9 +60,17 @@ type ClientBookingFlowProps = {
 
 // Inline style hooking the shop's primary color into the CSS variables consumed
 // by the utility classes below (dark = darker shade for hovers).
-function useBrandVars() {
-  const [settings, setSettings] = useState(getShopSettings());
-  useEffect(() => subscribeShopSettings(() => setSettings(getShopSettings())), []);
+function useBrandVars(publicShop?: PublicShop) {
+  const [adminSettings, setSettings] = useState(defaultShopSettings);
+  useEffect(() => {
+    if (publicShop) return;
+    setSettings(getShopSettings());
+    return subscribeShopSettings(() => setSettings(getShopSettings()));
+  }, [publicShop]);
+  const settings = publicShop ? { ...defaultShopSettings(), ...publicShop,
+    address: publicShop.address ?? '',
+    mapUrl: publicShop.address ? `https://maps.google.com/?q=${encodeURIComponent(publicShop.address)}` : '',
+  } : adminSettings;
   const primary = settings.primaryColor;
   const onPrimary = readableOn(primary);
   return {
@@ -95,6 +107,7 @@ export function ClientBookingFlow({
   shopName,
   shopTagline,
   publicShopId,
+  publicShop,
   publicBarbers,
   isVipAccess,
   preselectedBarber,
@@ -104,13 +117,14 @@ export function ClientBookingFlow({
   publicServices,
 }: ClientBookingFlowProps) {
   const router = useRouter();
-  const [storeServices, setStoreServices] = useState(() => getActiveServices());
+  const [storeServices, setStoreServices] = useState(() => publicServices ?? getActiveServices());
 
   useEffect(() => {
+    if (publicServices !== undefined) return;
     const unsubscribe = subscribeServices(() => setStoreServices(getActiveServices()));
     setStoreServices(getActiveServices());
     return unsubscribe;
-  }, []);
+  }, [publicServices]);
 
   // Use public services when provided (public booking page), otherwise the
   // admin service store (authenticated backoffice preview).
@@ -127,12 +141,36 @@ export function ClientBookingFlow({
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
   const [showHistory, setShowHistory] = useState(false);
+  const [pastAppointments, setPastAppointments] = useState<PastAppointment[]>([]);
+  useEffect(() => {
+    let disposed = false;
+    let generation = 0;
+    const refresh = async () => {
+      const current = ++generation;
+      setPastAppointments([]);
+      setShowHistory(false);
+      if (!publicShopId) return;
+      try {
+        const response = await fetch(`/api/booking/history?shopId=${encodeURIComponent(publicShopId)}`, { cache: 'no-store' });
+        const result = response.ok ? await response.json() : null;
+        if (!disposed && current === generation) setPastAppointments(result?.appointments ?? []);
+      } catch { /* History remains hidden when identity or data cannot be verified. */ }
+    };
+    void refresh();
+    const { data } = supabase.auth.onAuthStateChange(() => {
+      setPastAppointments([]);
+      setShowHistory(false);
+      generation++;
+      setTimeout(() => { if (!disposed) void refresh(); }, 0);
+    });
+    return () => { disposed = true; generation++; data.subscription.unsubscribe(); };
+  }, [publicShopId]);
   const [clientName, setClientName] = useState('');
   const [clientPhone, setClientPhone] = useState('');
   const [contactError, setContactError] = useState('');
   const [confirming, setConfirming] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
-  const brand = useBrandVars();
+  const brand = useBrandVars(publicShop);
   const settings = brand.settings;
 
   const selectedService = selectedServiceIdx !== null ? services[selectedServiceIdx] : null;
@@ -478,7 +516,7 @@ export function ClientBookingFlow({
               ))}
             </div>
 
-            {/* History toggle */}
+            {pastAppointments.length > 0 && (<>
             <button
               onClick={() => setShowHistory((v) => !v)}
               className="mt-6 flex w-full items-center justify-between rounded-xl border border-chumbo-700 bg-chumbo-900 px-4 py-3 text-sm font-medium text-zinc-300 transition-colors hover:bg-chumbo-800"
@@ -519,6 +557,8 @@ export function ClientBookingFlow({
                 })}
               </div>
             )}
+
+            </>)}
 
             {selectedServiceIdx !== null && (
               <div className="sticky bottom-4 mt-6 animate-fade-in-up">

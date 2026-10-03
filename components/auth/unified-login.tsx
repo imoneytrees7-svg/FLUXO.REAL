@@ -152,7 +152,7 @@ export function UnifiedLogin({
               <FluxoRealLogo className="text-2xl" />
             </h1>
             <p className="mt-1 text-sm text-zinc-400">
-              Gestão inteligente para barbearias
+              Gestão Financeira
             </p>
           </div>
 
@@ -403,4 +403,5 @@ export function UnifiedLogin({
     </div>
   );
 }
+
 

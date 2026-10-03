@@ -18,6 +18,7 @@ export type PublicShop = {
   logoUrl: string | null;
   bannerUrl: string | null;
   primaryColor: string;
+  address?: string;
 };
 
 type BarberShopRow = {
@@ -27,13 +28,14 @@ type BarberShopRow = {
   logo_url: string | null;
   banner_url: string | null;
   primary_color: string;
+  address: string | null;
 };
 
 export async function fetchShopBySlug(slug: string): Promise<PublicShop | null> {
   const { data, error } = await supabase
     .from('barbershops')
-    .select('id, name, slug, logo_url, banner_url, primary_color')
-    .ilike('slug', slug)
+    .select('id, name, slug, logo_url, banner_url, primary_color, address')
+    .eq('slug', slug.toLowerCase())
     .maybeSingle();
 
   if (error || !data) return null;
@@ -43,6 +45,7 @@ export async function fetchShopBySlug(slug: string): Promise<PublicShop | null> 
     name: row.name,
     slug: row.slug,
     tagline: '',
+    address: row.address ?? '',
     logoUrl: row.logo_url,
     bannerUrl: row.banner_url,
     primaryColor: row.primary_color ?? '#b8873b',

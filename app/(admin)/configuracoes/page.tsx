@@ -102,7 +102,7 @@ export default function ConfiguracoesPage() {
   };
 
   const colorValid = isValidHex(shop.primaryColor);
-  const previewLink = useMemo(() => `/agendar/${slugify(shop.slug) || 'barbearia-navalha'}`, [shop.slug]);
+  const previewLink = useMemo(() => `/agendar/${slugify(shop.slug) || 'sua-empresa'}`, [shop.slug]);
 
   const sections: { id: string; label: string; icon: LucideIcon }[] = [
     { id: 'identidade', label: 'Identidade da Unidade', icon: Store },
@@ -164,7 +164,10 @@ export default function ConfiguracoesPage() {
             />
           </div>
           <div>
-            <label className="mb-1.5 block text-sm font-medium text-zinc-700">Slug da URL</label>
+            <label className="mb-1.5 block text-sm font-medium text-zinc-700">Endereço do link público</label>
+            <button type="button" onClick={() => patch({ slug: slugify(shop.name) })} className="mb-2 text-xs font-semibold text-couro-600 underline">
+              Usar o nome da empresa
+            </button>
             <div className="flex items-center rounded-lg border border-zinc-200 px-3 py-2.5 focus-within:border-couro-500 focus-within:ring-1 focus-within:ring-couro-500">
               <span className="text-xs text-zinc-400 shrink-0">/agendar/</span>
               <input
@@ -176,6 +179,7 @@ export default function ConfiguracoesPage() {
             </div>
             <p className="mt-1 text-xs text-zinc-400">
               Link público: <span className="font-medium text-zinc-600">{previewLink}</span>
+              <br />Após salvar um novo endereço, atualize os links compartilhados. O endereço anterior deixará de funcionar.
             </p>
           </div>
           <div>

@@ -31,7 +31,7 @@ export function MobileDrawer({ open, onOpenChange }: MobileDrawerProps) {
               <FluxoRealLogo className="text-lg" />
             </SheetTitle>
             <SheetDescription className="text-[11px] text-zinc-500 font-medium tracking-wide uppercase m-0">
-              Gestão de Barbearia
+              Gestão Financeira
             </SheetDescription>
           </div>
         </SheetHeader>

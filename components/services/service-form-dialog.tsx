@@ -21,7 +21,7 @@ const QUICK_IMAGES = [
 ];
 
 const CATEGORIES = ['Corte', 'Barba', 'Combo', 'Química', 'Barboterapia'];
-const DURATION_PRESETS = [30, 45, 60, 90, 120];
+const DURATION_PRESETS = [30, 45, 60, 90, 120, 180, 240];
 
 type ServiceFormDialogProps = {
   open: boolean;
@@ -81,8 +81,10 @@ export function ServiceFormDialog({ open, service, onOpenChange, onSave }: Servi
     setImage('');
   };
 
+  const durationValid = Number.isInteger(durationMinutes) && durationMinutes >= 5 && durationMinutes <= 2147483647;
+
   const handleSubmit = async () => {
-    if (!title.trim() || uploading || saving) return;
+    if (!title.trim() || uploading || saving || !durationValid) return;
     setSaving(true);
     try {
       await onSave({
@@ -136,18 +138,22 @@ export function ServiceFormDialog({ open, service, onOpenChange, onSave }: Servi
           </Field>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field label="Duração">
-              <select
-                value={durationMinutes}
+            <Field label="Duração em minutos">
+              <input
+                aria-label="Duração em minutos"
+                type="number"
+                min={5}
+                step={1}
+                list="service-duration-suggestions"
+                value={durationMinutes || ''}
                 onChange={(e) => setDurationMinutes(Number(e.target.value))}
-                className={cn(inputCls, '[color-scheme:light]')}
-              >
-                {DURATION_PRESETS.map((m) => (
-                  <option key={m} value={m}>
-                    {m} min
-                  </option>
-                ))}
-              </select>
+                className={inputCls}
+              />
+              <datalist id="service-duration-suggestions">
+                {DURATION_PRESETS.map((m) => <option key={m} value={m} />)}
+              </datalist>
+              <p className="mt-1 text-xs text-zinc-400">Digite o tempo necessário. Ex.: 180 para 3 horas ou 300 para 5 horas.</p>
+              {!durationValid && <p role="alert" className="mt-1 text-xs text-red-400">Informe uma duração inteira de pelo menos 5 minutos.</p>}
             </Field>
             <Field label="Categoria">
               <select
@@ -296,7 +302,7 @@ export function ServiceFormDialog({ open, service, onOpenChange, onSave }: Servi
           <button
             type="button"
             onClick={handleSubmit}
-            disabled={!title.trim() || saving || uploading}
+            disabled={!title.trim() || saving || uploading || !durationValid}
             className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-couro-600 py-2.5 text-sm font-bold text-chumbo-950 transition-colors hover:bg-couro-500 disabled:opacity-60"
           >
             {saving && <Loader2 className="h-4 w-4 animate-spin" />}

@@ -2,6 +2,7 @@ import { supabase } from '@/lib/supabase';
 import { USE_MOCK_DATA } from '@/lib/config';
 import {
   defaultShopSettings,
+  slugify,
   type ShopSettings,
 } from '@/lib/settings-types';
 
@@ -144,7 +145,11 @@ async function loadFromDatabase(): Promise<void> {
 export async function saveShopSettings(
   values: Partial<ShopSettings>,
 ): Promise<ShopSettings> {
-  const next: ShopSettings = { ...settings, ...values, primaryColor: normalizeHex(values.primaryColor ?? settings.primaryColor) };
+  const next: ShopSettings = { ...settings, ...values, slug: slugify(values.slug ?? settings.slug), primaryColor: normalizeHex(values.primaryColor ?? settings.primaryColor) };
+
+  if (!/^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$/.test(next.slug)) {
+    throw new Error('O endereço deve ter de 3 a 50 caracteres: letras, números e hífens.');
+  }
 
   if (!USE_MOCK_DATA) {
     const { data: rpc, error: rpcError } = await supabase.rpc('get_my_barbershop');
@@ -166,6 +171,7 @@ export async function saveShopSettings(
         .from('barbershops')
         .update({
           name: next.name,
+          slug: next.slug,
           logo_url: next.logoUrl,
           banner_url: next.bannerUrl,
           primary_color: next.primaryColor,
@@ -177,13 +183,15 @@ export async function saveShopSettings(
           opening_hours: hours,
         })
         .eq('id', shopId)
-        .select('id')
+        .select('id, slug')
         .single();
+      if (error?.code === '23505') throw new Error('Este endereço já pertence a outra empresa. Escolha outro.');
       if (error) throw error;
-      if (!updated) throw new Error('Não foi possível confirmar a gravação das configurações.');
+      if (!updated || updated.slug !== next.slug) throw new Error('Não foi possível confirmar a gravação do endereço.');
     }
   }
 
   applySettings(next);
   return next;
 }
+

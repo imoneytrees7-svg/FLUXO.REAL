@@ -27,7 +27,7 @@ export function Sidebar() {
         <div className="flex flex-col leading-tight">
           <FluxoRealLogo className="text-lg" />
           <span className="text-[11px] text-zinc-500 font-medium tracking-wide uppercase">
-            Gestão de Barbearia
+            Gestão Financeira
           </span>
         </div>
       </div>
