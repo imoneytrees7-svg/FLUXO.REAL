@@ -35,9 +35,12 @@ const structuredData = {
 };
 
 export default function HomePage() {
+  // A JSON string containing `</script>` can terminate the HTML script element.
+  // Escaping '<' keeps future user-derived structured data inert as well.
+  const jsonLd = JSON.stringify(structuredData).replace(/</g, '\\u003c');
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
       <HomeExperience landing={<MarketingLanding />} />
     </>
   );

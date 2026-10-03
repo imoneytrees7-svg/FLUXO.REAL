@@ -11,7 +11,7 @@ export async function GET(request: NextRequest) {
   const shopId = request.nextUrl.searchParams.get('shopId') ?? '';
   if (!isUuid(shopId)) return NextResponse.json({ error: 'Empresa inválida.' }, { status: 400, headers });
   try {
-    const auth = createSupabaseServerClient();
+    const auth = await createSupabaseServerClient();
     const { data: { user }, error: authError } = await auth.auth.getUser();
     if (authError || !user || user.is_anonymous) {
       return NextResponse.json({ error: 'Entre na sua conta.' }, { status: 401, headers });

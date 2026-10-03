@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authorizedProfessional, calendarDatabase, calendarMember, getConnection, isAllowedOrigin } from '@/lib/calendar-server';
+import { readLimitedJson } from '@/lib/request-body';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -33,7 +34,9 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ error: 'Origem inválida.' }, { status: 403 });
   }
   try {
-    const professionalId = (await request.json().catch(() => null))?.professionalId;
+    const parsed = await readLimitedJson(request, 8 * 1024);
+    if (!parsed.ok) return NextResponse.json({ error: 'Solicitação inválida.' }, { status: parsed.status });
+    const professionalId = (parsed.value as { professionalId?: unknown } | null)?.professionalId;
     if (typeof professionalId !== 'string') return NextResponse.json({ error: 'Profissional inválido.' }, { status: 400 });
     const context = await authorizedProfessional(professionalId);
     if (!context) return NextResponse.json({ error: 'Não autorizado.' }, { status: 403 });

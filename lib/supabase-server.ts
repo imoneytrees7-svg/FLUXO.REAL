@@ -3,8 +3,8 @@ import { cookies } from 'next/headers';
 
 // Server client bound to Next.js cookies() so the OAuth code exchange and any
 // server-side session read see the same cookie jar as the browser.
-export function createSupabaseServerClient() {
-  const cookieStore = cookies();
+export async function createSupabaseServerClient() {
+  const cookieStore = await cookies();
 
   return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL ?? '',

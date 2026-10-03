@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authorizedProfessional, calendarDatabase, calendarMember, createGoogleBookingEvent, isAllowedOrigin } from '@/lib/calendar-server';
 import { isUuid } from '@/lib/public-booking-server';
+import { readLimitedJson } from '@/lib/request-body';
 
 export const runtime = 'nodejs';
 
@@ -10,7 +11,9 @@ export async function POST(request: NextRequest) {
   }
   const member = await calendarMember();
   if (!member) return NextResponse.json({ error: 'Não autorizado.' }, { status: 401 });
-  const id = (await request.json().catch(() => null))?.bookingId;
+  const parsed = await readLimitedJson(request, 8 * 1024);
+  if (!parsed.ok) return NextResponse.json({ error: 'Solicitação inválida.' }, { status: parsed.status });
+  const id = (parsed.value as { bookingId?: unknown } | null)?.bookingId;
   if (typeof id !== 'string' || !isUuid(id)) return NextResponse.json({ error: 'Agendamento inválido.' }, { status: 400 });
   try {
     const db = calendarDatabase();
