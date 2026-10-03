@@ -21,7 +21,9 @@ function mapSupabaseError(message: string): string {
   if (/Invalid login credentials/i.test(message)) return 'E-mail ou senha incorretos.';
   if (/User already registered/i.test(message)) return 'Já existe uma conta com este e-mail.';
   if (/Password should be at least/i.test(message)) return 'A senha deve ter pelo menos 6 caracteres.';
-  if (/Email not confirmed/i.test(message)) return 'E-mail ainda não confirmado.';
+  if (/Email not confirmed/i.test(message)) return 'E-mail ainda não confirmado. Use Reenviar confirmação ou entre com Google se esta foi a forma de cadastro.';
+  if (/rate limit|too many|security purposes/i.test(message)) return 'Limite de tentativas atingido. Aguarde alguns minutos antes de tentar novamente.';
+  if (/sending.*email|smtp|email address not authorized/i.test(message)) return 'Não foi possível enviar o e-mail de confirmação. Entre em contato com o suporte.';
   return 'Não foi possível concluir. Tente novamente.';
 }
 
@@ -170,12 +172,15 @@ export async function signUpWithEmail(
     options: {
       data: { full_name: name, requested_role: role },
       emailRedirectTo:
-        typeof window !== 'undefined' ? `${window.location.origin}/login` : undefined,
+        typeof window !== 'undefined' ? `${window.location.origin}/auth/callback` : undefined,
     },
   });
 
   if (error) throw { message: mapSupabaseError(error.message), code: error.code } as AuthErrorShape;
   if (!data.user) throw { message: 'Não foi possível criar a conta.' } as AuthErrorShape;
+  if (data.user.identities?.length === 0) {
+    throw { message: 'Se você já possui cadastro, entre com a forma usada anteriormente (Google ou senha). Solicite o reenvio somente se a confirmação estiver pendente.' } as AuthErrorShape;
+  }
 
   // The on_auth_user_created trigger already created the profile row; read it
   // back to know whether the account starts pending (owner/staff) or active.
@@ -190,6 +195,14 @@ export async function signUpWithEmail(
     };
   }
   return { user, pending: user.status === 'pending' };
+}
+
+export async function resendConfirmation(email: string): Promise<void> {
+  const { error } = await supabase.auth.resend({
+    type: 'signup', email: email.trim(),
+    options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+  });
+  if (error) throw { message: mapSupabaseError(error.message), code: error.code } as AuthErrorShape;
 }
 
 export async function signOutUser(): Promise<void> {
@@ -303,3 +316,4 @@ export async function getMyShop(): Promise<{
 export function getRedirectPathForUser(user: User): string {
   return resolvePostLoginPath(user);
 }
+
