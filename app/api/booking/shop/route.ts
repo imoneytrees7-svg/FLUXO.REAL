@@ -18,6 +18,9 @@ const CLOCK = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 
 function publicSchedule(value: unknown): Barber['schedule'] {
   const schedule = defaultWeekSchedule();
+  for (let day = 0; day <= 6; day += 1) {
+    schedule[day as keyof typeof schedule].weekday = false;
+  }
   if (!value || typeof value !== 'object' || Array.isArray(value)) return schedule;
 
   const source = value as Record<string, unknown>;
