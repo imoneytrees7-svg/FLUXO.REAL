@@ -70,10 +70,19 @@ export async function busyForProfessionals(
   const result: Record<string, BusyInterval[]> = {};
   for (const professional of professionals) {
     const bookings = (existing ?? []).filter((b) => b.professional_id === professional.id);
-    result[professional.id] = bookings.map((b) => {
+    const bookedIntervals = bookings.map((b) => {
       const interval = bookingInterval(b.date_iso, b.time, b.duration_minutes);
       return { start: interval.start.toISOString(), end: interval.end.toISOString() };
     });
+    const manualBlocks = (professional.blocks ?? []).flatMap((block) => {
+      if (block.dateIso < dateFrom || block.dateIso > dateTo ||
+          !CLOCK.test(block.start) || !CLOCK.test(block.end)) return [];
+      const start = new Date(`${block.dateIso}T${block.start}:00-03:00`);
+      const end = new Date(`${block.dateIso}T${block.end}:00-03:00`);
+      if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end <= start) return [];
+      return [{ start: start.toISOString(), end: end.toISOString() }];
+    });
+    result[professional.id] = [...bookedIntervals, ...manualBlocks];
   }
   const from = `${dateFrom}T00:00:00-03:00`;
   const to = `${dateTo}T23:59:59-03:00`;
