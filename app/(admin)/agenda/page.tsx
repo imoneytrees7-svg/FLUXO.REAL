@@ -3,7 +3,7 @@
 import { AppShell } from '@/components/layout/app-shell';
 import { useAdminDashboard, type AdminAppointment } from '@/hooks/use-admin-dashboard';
 import { getBookingStore } from '@/lib/booking-store';
-import { Scissors, User, Calendar as CalendarIcon, ChevronLeft, ChevronRight, Plus, Crown, Check, Share2, MessageCircle, X } from 'lucide-react';
+import { Scissors, User, Calendar as CalendarIcon, ChevronLeft, ChevronRight, Plus, Crown, Check, Share2, MessageCircle, X, CalendarOff, Pencil } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -17,6 +17,8 @@ import { bookingWhatsAppUrl } from '@/lib/booking-whatsapp-web';
 import { ManualWhatsAppDialog } from '@/components/booking/manual-whatsapp-dialog';
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { useAuth } from '@/hooks/use-auth';
+import { AppointmentEditDialog } from '@/components/agenda/appointment-edit-dialog';
+import { ProfessionalBlockDialog } from '@/components/agenda/professional-block-dialog';
 
 const statusConfig: Record<AdminAppointment['status'], { label: string; className: string }> = {
   agendado: { label: 'Agendado', className: 'bg-blue-50 text-blue-600' },
@@ -50,6 +52,8 @@ export default function AgendaPage() {
   const [bookingOpen, setBookingOpen] = useState(false);
   const [manualWhatsAppOpen, setManualWhatsAppOpen] = useState(false);
   const [bookingToCancel, setBookingToCancel] = useState<AdminAppointment | null>(null);
+  const [bookingToEdit, setBookingToEdit] = useState<AdminAppointment | null>(null);
+  const [blockDialogOpen, setBlockDialogOpen] = useState(false);
   const [canceling, setCanceling] = useState(false);
 
   useEffect(() => subscribeShopSettings(() => setShop(getShopSettings())), []);
@@ -60,6 +64,10 @@ export default function AgendaPage() {
     const active = getBarbers().filter((b) => b.active);
     return [{ id: 'all', name: 'Todos' }, ...active.map((b) => ({ id: b.id, name: b.name }))];
   }, [barberVersion]);
+
+  const blockableProfessionals = useMemo(() => getBarbers().filter((barber) =>
+    barber.active && (user?.role !== 'staff' || barber.email?.toLowerCase() === user.email.toLowerCase()),
+  ).map(({ id, name }) => ({ id, name })), [barberVersion, user?.email, user?.role]);
 
   const copyPublicLink = async () => {
     const url = typeof window === 'undefined'
@@ -129,6 +137,12 @@ export default function AgendaPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+        {blockableProfessionals.length > 0 && (
+          <button type="button" onClick={() => setBlockDialogOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-chumbo-600 px-4 py-2.5 text-sm font-semibold text-zinc-200 hover:bg-chumbo-800">
+            <CalendarOff className="h-4 w-4" /> Bloquear horário
+          </button>
+        )}
         <button type="button" onClick={() => setManualWhatsAppOpen(true)}
           className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-600 px-4 py-2.5 text-sm font-semibold text-emerald-400 hover:bg-emerald-600/10">
           <MessageCircle className="h-4 w-4" /> Enviar mensagem manual
@@ -278,6 +292,11 @@ export default function AgendaPage() {
                 )}
                 {ownBooking && apt.status !== 'concluido' && apt.status !== 'cancelado' && (
                   <div className="flex shrink-0 flex-wrap gap-2">
+                    <button type="button" onClick={() => setBookingToEdit(apt)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-couro-600/50 px-3 py-1.5 text-xs font-semibold text-couro-700 hover:bg-couro-50"
+                      aria-label={`Remarcar agendamento de ${apt.client}`}>
+                      <Pencil className="h-3.5 w-3.5" /> Remarcar
+                    </button>
                     <button type="button" onClick={() => setBookingToCancel(apt)}
                       className="inline-flex items-center gap-1.5 rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50"
                       aria-label={`Cancelar agendamento de ${apt.client}`}>
@@ -297,6 +316,8 @@ export default function AgendaPage() {
       </div>
 
       <ManualBookingDialog open={bookingOpen} onOpenChange={setBookingOpen} />
+      <AppointmentEditDialog appointment={bookingToEdit} open={bookingToEdit !== null} onOpenChange={(open) => { if (!open) setBookingToEdit(null); }} />
+      <ProfessionalBlockDialog open={blockDialogOpen} onOpenChange={setBlockDialogOpen} professionals={blockableProfessionals} />
       <ManualWhatsAppDialog open={manualWhatsAppOpen} onClose={() => setManualWhatsAppOpen(false)} shop={shop} />
       <AlertDialog open={bookingToCancel !== null} onOpenChange={(open) => { if (!open && !canceling) setBookingToCancel(null); }}>
         <AlertDialogContent>
