@@ -90,12 +90,24 @@ export default function ConfiguracoesPage() {
       notifyError('Taxa inválida', 'Informe uma taxa entre 0% e 100%.');
       return;
     }
+    if (!Number.isFinite(shop.depositValue) || shop.depositValue < 0 ||
+        (shop.depositType === 'percent' && shop.depositValue > 100) ||
+        (shop.depositEnabled && shop.depositValue <= 0)) {
+      notifyError('Sinal inválido', shop.depositType === 'percent'
+        ? 'Informe um percentual maior que 0 e até 100%.'
+        : 'Informe um valor de sinal maior que R$ 0,00.');
+      return;
+    }
     if (!isValidHex(shop.primaryColor) || !isValidHex(shop.backgroundColor)) {
       notifyError('Cor inválida', 'Informe uma cor hexadecimal válida para a identidade visual.');
       return;
     }
     if (shop.whatsapp.trim() && !whatsappRecipient(shop.whatsapp)) {
       notifyError('Número inválido', 'Informe o WhatsApp da barbearia com DDD, por exemplo (11) 99999-9999.');
+      return;
+    }
+    if (shop.depositEnabled && !whatsappRecipient(shop.whatsapp)) {
+      notifyError('WhatsApp necessário', 'Informe o WhatsApp da empresa para que o cliente possa solicitar o link do sinal.');
       return;
     }
     if (!shop.whatsappMessageTemplate.trim()) {
@@ -599,6 +611,50 @@ export default function ConfiguracoesPage() {
               Sem cobrança online. O cliente agenda sem pagar e quita o valor diretamente na barbearia.
             </p>
           </div>
+        </div>
+        <div className="mt-4 rounded-xl border border-zinc-200 p-4">
+          <label className="flex cursor-pointer items-start gap-3">
+            <input
+              type="checkbox"
+              checked={shop.depositEnabled}
+              onChange={(event) => patch({ depositEnabled: event.target.checked })}
+              className="mt-1 h-4 w-4 accent-amber-700"
+            />
+            <span>
+              <span className="block text-sm font-semibold text-chumbo-900">Solicitar sinal para reservar</span>
+              <span className="mt-1 block text-xs leading-5 text-zinc-500">
+                Ao concluir o agendamento, o cliente verá o valor do sinal e poderá pedir o link de pagamento pelo WhatsApp. A cobrança e o envio do link continuam manuais nesta fase.
+              </span>
+            </span>
+          </label>
+          {shop.depositEnabled && (
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <div>
+                <label htmlFor="deposit-type" className="mb-1.5 block text-sm font-medium text-zinc-700">Definir sinal como</label>
+                <select id="deposit-type" value={shop.depositType}
+                  onChange={(event) => patch({ depositType: event.target.value === 'percent' ? 'percent' : 'fixed' })}
+                  className="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2.5 text-sm text-chumbo-900 outline-none focus:border-couro-500">
+                  <option value="fixed">Valor fixo (R$)</option>
+                  <option value="percent">Percentual do serviço (%)</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="deposit-value" className="mb-1.5 block text-sm font-medium text-zinc-700">
+                  {shop.depositType === 'percent' ? 'Percentual do sinal' : 'Valor do sinal'}
+                </label>
+                <div className="relative">
+                  <input id="deposit-value" type="number" min="0.01" max={shop.depositType === 'percent' ? 100 : undefined}
+                    step={shop.depositType === 'percent' ? '1' : '0.01'} value={shop.depositValue}
+                    onChange={(event) => patch({ depositValue: event.target.value === '' ? 0 : Number(event.target.value) })}
+                    className="w-full rounded-lg border border-zinc-200 px-3 py-2.5 pr-10 text-sm text-chumbo-900 outline-none focus:border-couro-500" />
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-zinc-400">{shop.depositType === 'percent' ? '%' : 'R$'}</span>
+                </div>
+              </div>
+            </div>
+          )}
+          <p className="mt-3 text-xs leading-5 text-zinc-500">
+            O sinal fica registrado como pendente. Nenhum pagamento será processado automaticamente; o valor nunca ultrapassa o preço do serviço.
+          </p>
         </div>
       </section>
 
