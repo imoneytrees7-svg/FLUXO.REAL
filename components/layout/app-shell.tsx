@@ -6,23 +6,40 @@ import { Header } from '@/components/layout/header';
 import { BottomNav } from '@/components/layout/bottom-nav';
 import { MobileDrawer } from '@/components/layout/mobile-drawer';
 import { getShopSettings, subscribeShopSettings } from '@/lib/settings-service';
-import { shade } from '@/lib/color';
-import { isValidHex } from '@/lib/color';
+import { hexToRgb, isValidHex, shade } from '@/lib/color';
 
 type ThemeStyle = CSSProperties & Record<`--${string}`, string>;
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [primaryColor, setPrimaryColor] = useState(() => getShopSettings().primaryColor);
+  const [backgroundColor, setBackgroundColor] = useState(() => getShopSettings().backgroundColor);
 
   useEffect(() => subscribeShopSettings(() => {
-    setPrimaryColor(getShopSettings().primaryColor);
+    const settings = getShopSettings();
+    setPrimaryColor(settings.primaryColor);
+    setBackgroundColor(settings.backgroundColor);
   }), []);
 
   const themeStyle = useMemo<ThemeStyle>(() => {
     const primary = isValidHex(primaryColor) ? primaryColor : '#D97706';
+    const background = isValidHex(backgroundColor) ? backgroundColor : '#1C1917';
+    const backgroundTones = background.toLowerCase() === '#1c1917'
+      ? { deep: '#0C0A09', base: '#1C1917', raised: '#292524', high: '#44403C' }
+      : { deep: shade(background, -55), base: background, raised: shade(background, 14), high: shade(background, 28) };
+    const deepRgb = hexToRgb(backgroundTones.deep);
+    const baseRgb = hexToRgb(backgroundTones.base);
+    const raisedRgb = hexToRgb(backgroundTones.raised);
+    const highRgb = hexToRgb(backgroundTones.high);
+    const dashboardTones = {
+      '--dashboard-bg-950-rgb': `${deepRgb.r} ${deepRgb.g} ${deepRgb.b}`,
+      '--dashboard-bg-900-rgb': `${baseRgb.r} ${baseRgb.g} ${baseRgb.b}`,
+      '--dashboard-bg-800-rgb': `${raisedRgb.r} ${raisedRgb.g} ${raisedRgb.b}`,
+      '--dashboard-bg-700-rgb': `${highRgb.r} ${highRgb.g} ${highRgb.b}`,
+    };
     if (primary.toLowerCase() === '#d97706') {
       return {
+        ...dashboardTones,
         '--couro-300': '#FCD34D',
         '--couro-500': '#F59E0B',
         '--couro-600': '#D97706',
@@ -31,16 +48,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       };
     }
     return {
+      ...dashboardTones,
       '--couro-300': shade(primary, 55),
       '--couro-500': shade(primary, 11),
       '--couro-600': primary,
       '--couro-700': shade(primary, -34),
       '--couro-900': shade(primary, -65),
     };
-  }, [primaryColor]);
+  }, [primaryColor, backgroundColor]);
 
   return (
-    <div className="min-h-screen bg-chumbo-900" style={themeStyle}>
+    <div className="dashboard-brand-theme min-h-screen bg-chumbo-900" style={{ ...themeStyle, backgroundColor: 'rgb(var(--dashboard-bg-900-rgb))' }}>
       <Sidebar />
       <MobileDrawer open={drawerOpen} onOpenChange={setDrawerOpen} />
 
