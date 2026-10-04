@@ -22,16 +22,19 @@ function load(file, mocks = {}, globals = {}) {
 }
 
 async function main() {
-  const { resolvePostLoginPath: route } = load('lib/post-login-routing.ts', {
-    './config': { DEFAULT_SHOP_SLUG_FALLBACK: 'public-shop' },
-  });
+  const { resolvePostLoginPath: route, safeBookingRedirect } = load('lib/post-login-routing.ts', {}, { URL, URLSearchParams });
   assert.equal(route({ role: 'owner', status: 'pending' }, '/admin/dashboard'), '/criar-barbearia');
   assert.equal(route({ role: 'owner', status: 'active' }), '/criar-barbearia');
   assert.equal(route({ role: 'staff', status: 'pending' }), '/aguardando-aprovacao');
   assert.equal(route({ role: 'staff', status: 'active' }), '/aguardando-aprovacao');
   assert.equal(route({ role: 'owner', status: 'active', barbershopId: 'A' }), '/admin/dashboard');
   assert.equal(route({ role: 'owner', status: 'disabled', barbershopId: 'A' }), '/login');
-  assert.equal(route({ role: 'client', status: 'active' }, '/admin/dashboard'), '/agendar/public-shop');
+  assert.equal(route({ role: 'client', status: 'active' }, '/agendar/studio-kalyane?vip=pro-123'), '/agendar/studio-kalyane?vip=pro-123');
+  assert.equal(route({ role: 'client', status: 'active' }, '/admin/dashboard'), '/agendar');
+  assert.equal(route({ role: 'client', status: 'active' }), '/agendar');
+  assert.equal(route({ role: 'client', status: 'active' }, '//attacker.example/agendar/shop'), '/agendar');
+  assert.equal(route({ role: 'client', status: 'active' }, '/agendar/shop/../../admin'), '/agendar');
+  assert.equal(safeBookingRedirect('/agendar/shop?access=vip&next=https%3A%2F%2Fattacker.example'), '/agendar/shop?access=vip');
 
   let authCallback;
   const navigations = [], cleared = [];

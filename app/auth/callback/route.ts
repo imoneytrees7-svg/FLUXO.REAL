@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { resolvePostLoginPathByRole } from '@/lib/post-login-routing';
+import { resolvePostLoginPathByRole, safeBookingRedirect } from '@/lib/post-login-routing';
 
 // Google OAuth lands here with ?code=... — exchange it for a session, resolve
 // the user's role server-side and redirect straight to their area (no hop
@@ -11,9 +11,14 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const code = searchParams.get('code');
   const signupIntent = request.cookies.get('fluxo-real-oauth-signup')?.value ?? null;
+  const oauthRedirect = safeBookingRedirect(request.cookies.get('fluxo-real-oauth-redirect')?.value ?? null);
 
   const clearSignupIntent = (response: NextResponse) => {
     response.cookies.set('fluxo-real-oauth-signup', '', {
+      path: '/auth/callback',
+      maxAge: 0,
+    });
+    response.cookies.set('fluxo-real-oauth-redirect', '', {
       path: '/auth/callback',
       maxAge: 0,
     });
@@ -67,7 +72,7 @@ export async function GET(request: NextRequest) {
         : { data: { user: null } };
       if (existing.user) {
         console.log('[oauth-callback] Código já consumido, mas sessão válida presente — roteando usuário:', existing.user.id);
-        const path = await resolveRolePath(supabase, existing.user.id, signupIntent);
+        const path = await resolveRolePath(supabase, existing.user.id, signupIntent, oauthRedirect);
         const base = productionBase(request);
         const redirect = NextResponse.redirect(`${base}${path}`);
         response.cookies.getAll().forEach((c) => redirect.cookies.set(c));
@@ -86,7 +91,7 @@ export async function GET(request: NextRequest) {
     }
     console.log('[oauth-callback] Sessão estabelecida para:', data.user.id);
 
-    const path = await resolveRolePath(supabase, data.user.id, signupIntent);
+    const path = await resolveRolePath(supabase, data.user.id, signupIntent, oauthRedirect);
     const base = productionBase(request);
 
     // The redirect must carry the SAME cookies the exchange wrote — building a
@@ -107,6 +112,7 @@ async function resolveRolePath(
   supabase: SupabaseClient,
   userId: string,
   signupIntent: string | null,
+  redirectTo?: string | null,
 ): Promise<string> {
   const { data: platformAdmin, error: platformAdminError } = await supabase
     .from('platform_admins')
@@ -139,6 +145,7 @@ async function resolveRolePath(
     (data.role as 'owner' | 'staff' | 'client') ?? 'client',
     (data.status as 'pending' | 'active' | 'disabled') ?? undefined,
     (data.barbershop_id as string | null) ?? undefined,
+    redirectTo,
   );
 }
 
