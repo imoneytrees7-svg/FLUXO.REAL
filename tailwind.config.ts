@@ -31,11 +31,12 @@ const config: Config = {
           700: '#44403C',
         },
         couro: {
-          300: '#FCD34D',
-          500: '#F59E0B',
-          600: '#D97706',
-          700: '#B45309',
-          900: '#78350F',
+          // Values are scoped on AppShell per authenticated business.
+          300: 'var(--couro-300, #FCD34D)',
+          500: 'var(--couro-500, #F59E0B)',
+          600: 'var(--couro-600, #D97706)',
+          700: 'var(--couro-700, #B45309)',
+          900: 'var(--couro-900, #78350F)',
         },
         background: 'hsl(var(--background))',
         foreground: 'hsl(var(--foreground))',
