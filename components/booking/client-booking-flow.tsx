@@ -304,7 +304,7 @@ export function ClientBookingFlow({
             Agendamento Confirmado!
           </h1>
           <p className="mt-2 text-sm text-zinc-400">
-            Seu horário foi reservado com sucesso. Você receberá uma confirmação em breve.
+            Seu horário está reservado. Se precisar alterar ou cancelar, fale diretamente com a empresa.
           </p>
           <div className="mt-6 rounded-2xl border border-chumbo-700 bg-chumbo-900 p-5 text-left">
             <div className="space-y-2.5">
@@ -812,7 +812,7 @@ export function ClientBookingFlow({
                 Confirme seu agendamento
               </h1>
               <p className="mt-1 text-sm text-zinc-400">
-                Revise os detalhes e pague o sinal para garantir seu horário.
+                Revise os dados do atendimento. O pagamento será feito diretamente na empresa.
               </p>
             </div>
 
