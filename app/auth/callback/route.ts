@@ -11,9 +11,14 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const code = searchParams.get('code');
   const signupIntent = request.cookies.get('fluxo-real-oauth-signup')?.value ?? null;
+  const isPasswordRecovery = request.cookies.get('fluxo-real-password-recovery')?.value === '1';
 
   const clearSignupIntent = (response: NextResponse) => {
     response.cookies.set('fluxo-real-oauth-signup', '', {
+      path: '/auth/callback',
+      maxAge: 0,
+    });
+    response.cookies.set('fluxo-real-password-recovery', '', {
       path: '/auth/callback',
       maxAge: 0,
     });
@@ -67,7 +72,9 @@ export async function GET(request: NextRequest) {
         : { data: { user: null } };
       if (existing.user) {
         console.log('[oauth-callback] Código já consumido, mas sessão válida presente — roteando usuário:', existing.user.id);
-        const path = await resolveRolePath(supabase, existing.user.id, signupIntent);
+        const path = isPasswordRecovery
+          ? '/redefinir-senha'
+          : await resolveRolePath(supabase, existing.user.id, signupIntent);
         const base = productionBase(request);
         const redirect = NextResponse.redirect(`${base}${path}`);
         response.cookies.getAll().forEach((c) => redirect.cookies.set(c));
@@ -86,7 +93,9 @@ export async function GET(request: NextRequest) {
     }
     console.log('[oauth-callback] Sessão estabelecida para:', data.user.id);
 
-    const path = await resolveRolePath(supabase, data.user.id, signupIntent);
+    const path = isPasswordRecovery
+      ? '/redefinir-senha'
+      : await resolveRolePath(supabase, data.user.id, signupIntent);
     const base = productionBase(request);
 
     // The redirect must carry the SAME cookies the exchange wrote — building a
