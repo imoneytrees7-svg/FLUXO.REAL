@@ -1,10 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { LifeBuoy } from 'lucide-react';
+import { LifeBuoy, CreditCard } from 'lucide-react';
 import { FluxoRealLogo } from '@/components/brand/fluxo-real-logo';
 import { NavList } from '@/components/layout/nav-list';
-import Link from 'next/link';
 import { supportNavItem } from '@/components/layout/nav-config';
 import { getSessionUser } from '@/lib/auth-service';
 import { ROLE_LABELS, isOwner, isBackofficeRole } from '@/lib/auth-types';
@@ -75,16 +74,19 @@ export function Sidebar() {
         </a>
       </div>
 
-      {/* Upgrade card */}
+      {/* Billing status — checkout intentionally remains disabled during testing. */}
       <div className="p-3">
         <div className="rounded-xl border border-chumbo-700 bg-gradient-to-br from-chumbo-800 to-chumbo-900 p-4">
-          <p className="text-sm font-semibold text-white">Plano Essencial</p>
-          <p className="mt-1 text-xs text-zinc-400 leading-relaxed">
-            Desbloqueie relatórios avançados e fila de espera automática.
+          <div className="flex items-center gap-2 text-zinc-200">
+            <CreditCard className="h-4 w-4 text-couro-300" aria-hidden="true" />
+            <p className="text-sm font-semibold">Assinaturas</p>
+          </div>
+          <p className="mt-2 text-xs leading-relaxed text-zinc-400">
+            A contratação dos planos será liberada após a fase de testes.
           </p>
-          <Link href="/plano" className="mt-3 block w-full rounded-lg bg-couro-600 py-2 text-center text-xs font-semibold text-white transition-colors hover:bg-couro-700">
-            Fazer upgrade
-          </Link>
+          <span className="mt-3 inline-flex items-center gap-2 rounded-full border border-amber-400/20 bg-amber-400/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-amber-200">
+            <span className="h-1.5 w-1.5 rounded-full bg-amber-300" aria-hidden="true" /> Cobrança desativada
+          </span>
         </div>
       </div>
     </aside>

@@ -3,7 +3,7 @@
 import { useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Search, Bell, ChevronDown, LogOut, LifeBuoy, ArrowLeft, LayoutDashboard } from 'lucide-react';
+import { ChevronDown, LogOut, LifeBuoy, ArrowLeft, LayoutDashboard } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { getSessionUser, signOutUser } from '@/lib/auth-service';
 import { ROLE_LABELS, isOwner, isBackofficeRole } from '@/lib/auth-types';
@@ -55,17 +55,9 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b border-chumbo-700 bg-chumbo-900/80 px-4 backdrop-blur-md lg:px-8">
-      {/* Search — desktop */}
-      <div className="hidden md:flex relative flex-1 max-w-md">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
-        <input
-          type="text"
-          placeholder="Buscar clientes, agendamentos..."
-          className="w-full rounded-lg border border-chumbo-700 bg-chumbo-800 py-2 pl-9 pr-3 text-sm text-zinc-200 placeholder:text-zinc-500 outline-none transition-colors focus:border-couro-500 focus:ring-1 focus:ring-couro-500"
-        />
+      <div className="hidden min-w-0 flex-1 md:block" aria-hidden="true">
+        <p className="truncate text-sm font-medium text-zinc-300">Fluxo Real <span className="px-1.5 text-zinc-600">/</span> Gestão do negócio</p>
       </div>
-
-      {/* Mobile spacer to push actions right */}
       <div className="flex-1 md:hidden" />
 
       <div className="ml-auto flex items-center gap-2">
@@ -90,16 +82,13 @@ export function Header() {
           </Link>
         )}
 
-        {/* Notifications */}
-        <button className="relative flex h-9 w-9 items-center justify-center rounded-lg text-zinc-300 transition-colors hover:bg-chumbo-800">
-          <Bell className="h-5 w-5" strokeWidth={1.75} />
-          <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-couro-500 ring-2 ring-chumbo-900" />
-        </button>
-
         {/* User menu */}
         <div className="relative" ref={menuRef}>
           <button
             onClick={() => setMenuOpen((v) => !v)}
+            aria-expanded={menuOpen}
+            aria-controls="account-menu"
+            aria-label={`Menu da conta de ${user?.name ?? 'usuário'}`}
             className="flex items-center gap-2 rounded-lg py-1.5 pl-1.5 pr-2 transition-colors hover:bg-chumbo-800"
           >
             <div className="flex h-8 w-8 items-center justify-center rounded-full bg-couro-600 text-sm font-semibold text-white">
@@ -126,7 +115,7 @@ export function Header() {
           </button>
 
           {menuOpen && (
-            <div className="absolute right-0 top-full mt-2 w-52 overflow-hidden rounded-lg border border-chumbo-700 bg-chumbo-800 shadow-lg">
+            <div id="account-menu" className="absolute right-0 top-full mt-2 w-52 overflow-hidden rounded-lg border border-chumbo-700 bg-chumbo-800 shadow-lg">
               <a
                 href={SUPPORT_WHATSAPP_URL}
                 target="_blank"
