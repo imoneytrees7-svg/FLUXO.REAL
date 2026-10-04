@@ -617,7 +617,7 @@ export default function ConfiguracoesPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className="mb-1.5 block text-sm font-medium text-zinc-700">
-              Antecedência mínima para cancelar (horas, até 24)
+              Janela para cancelamento sem taxa (horas, até 24)
             </label>
             <div className="relative">
               <input
@@ -651,7 +651,7 @@ export default function ConfiguracoesPage() {
         </div>
 
         <p className="mt-3 text-xs text-zinc-500 leading-relaxed">
-          O prazo configurado é de {cancellationWindow}h antes do serviço. A regra de retenção de {cancellationFee}% fica salva como referência; o Fluxo Real não cobra essa taxa automaticamente.
+          A regra registrada prevê {cancellationFee}% para cancelamentos feitos com menos de {cancellationWindow}h de antecedência. O Fluxo Real não cobra essa taxa automaticamente.
         </p>
       </section>
 
