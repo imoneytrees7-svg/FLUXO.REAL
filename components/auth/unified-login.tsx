@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 import { loginWithEmail, signUpWithEmail, loginWithGoogle, getSessionUser, resendConfirmation, isMockMode } from '@/lib/auth-service';
 import { resolvePostLoginPath } from '@/lib/post-login-routing';
 import { USE_MOCK_DATA } from '@/lib/config';
+import { isPlatformAdmin } from '@/lib/platform-admin';
 import type { UserRole } from '@/lib/auth-types';
 
 type Tab = 'signin' | 'signup';
@@ -63,11 +64,16 @@ export function UnifiedLogin({
   useEffect(() => {
     // Keep the login form visible after the onboarding sign-out action.
     if (manual) return;
-    void getSessionUser().then((user) => {
+    void getSessionUser().then(async (user) => {
       console.log('[login] Sessão detectada no /login:', user ? { role: user.role, status: user.status, barbershopId: user.barbershopId } : null);
       if (!user) return;
       if (user.status === 'disabled') {
         setError('Esta conta está desativada. Entre em contato com o suporte.');
+        return;
+      }
+      if (await isPlatformAdmin(user.id)) {
+        router.replace('/admin/sistema');
+        router.refresh();
         return;
       }
       router.replace(resolvePostLoginPath(user, redirectTo));
@@ -98,6 +104,10 @@ export function UnifiedLogin({
       if (tab === 'signin') {
         const user = await loginWithEmail(email, password);
         if (user.status === 'disabled') throw new Error('Esta conta está desativada.');
+        if (await isPlatformAdmin(user.id)) {
+          window.location.assign('/admin/sistema');
+          return;
+        }
         window.location.assign(resolvePostLoginPath(user, redirectTo));
       } else {
         const role: UserRole = accountType === 'owner' && inviteCode.trim() ? 'staff' : accountType;
