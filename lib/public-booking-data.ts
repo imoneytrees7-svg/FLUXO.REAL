@@ -9,6 +9,10 @@ export type PublicShop = {
   bannerUrl: string | null;
   primaryColor: string;
   address?: string;
+  whatsapp: string;
+  depositEnabled: boolean;
+  depositType: 'fixed' | 'percent';
+  depositValue: number;
 };
 
 export type PublicBookingData = {

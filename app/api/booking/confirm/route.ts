@@ -48,7 +48,10 @@ export async function POST(request: NextRequest) {
     const serverClient = await createSupabaseServerClient();
     const { data: { user: customer }, error: customerError } = await serverClient.auth.getUser();
     const customerId = !customerError && customer && !customer.is_anonymous ? customer.id : null;
-    const { data: shop } = await db.from('barbershops').select('id').eq('id', shopId).maybeSingle();
+    const { data: shop, error: shopError } = await db.from('barbershops')
+      .select('id,deposit_enabled,deposit_type,deposit_value')
+      .eq('id', shopId).maybeSingle();
+    if (shopError) throw shopError;
     if (!shop) return NextResponse.json({ error: 'Barbearia não encontrada.' }, { status: 404 });
     const access = await shopEntitlements(shopId);
     if (!access.bookable || (input.isVip === true && !access.vip)) {
@@ -58,6 +61,15 @@ export async function POST(request: NextRequest) {
       .select('id,title,price,duration_minutes,commission_pct')
       .eq('id', serviceId).eq('barbershop_id', shopId).eq('active', true).maybeSingle();
     if (serviceError || !service) return NextResponse.json({ error: 'Serviço indisponível.' }, { status: 404 });
+
+    const depositEnabled = shop.deposit_enabled === true;
+    const configuredDeposit = Number(shop.deposit_value ?? 0);
+    const requestedDeposit = shop.deposit_type === 'percent'
+      ? Number(service.price) * configuredDeposit / 100
+      : configuredDeposit;
+    const depositAmount = depositEnabled
+      ? Math.min(Number(service.price), Math.round(requestedDeposit * 100) / 100)
+      : 0;
 
     const professionals = await publicProfessionals(shopId);
     const preferred = typeof input.professionalId === 'string' ? input.professionalId : null;
@@ -84,7 +96,7 @@ export async function POST(request: NextRequest) {
         duration_minutes: service.duration_minutes,
         status: 'agendado',
         price: service.price,
-        deposit: 0,
+        deposit: depositAmount,
         payment_method: 'local',
         commission_pct: service.commission_pct,
         commission_amount: Math.round(Number(service.price) * service.commission_pct) / 100,
@@ -117,6 +129,7 @@ export async function POST(request: NextRequest) {
       }
       return NextResponse.json({
         bookingId: booking.id, professionalName: professional.name,
+        depositEnabled, depositAmount,
       }, { status: 201, headers: { 'Cache-Control': 'no-store' } });
     }
     return NextResponse.json({ error: 'Este horário acabou de ser reservado.' }, { status: 409 });

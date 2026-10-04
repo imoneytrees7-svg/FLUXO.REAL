@@ -124,7 +124,7 @@ async function googleAccessToken(connection: Connection): Promise<string> {
 }
 
 export async function googleCalendarRequest(
-  connection: Connection, path: string, method: 'POST' | 'DELETE', body?: unknown,
+  connection: Connection, path: string, method: 'POST' | 'DELETE' | 'PATCH', body?: unknown,
 ): Promise<{ status: number; data: Record<string, unknown> }> {
   const token = await googleAccessToken(connection);
   const response = await fetch(`https://www.googleapis.com/calendar/v3/${path}`, {
@@ -193,6 +193,31 @@ export async function createGoogleBookingEvent(booking: {
     if (error instanceof Error && error.message.includes('409')) return eventId;
     throw error;
   }
+}
+
+export async function updateGoogleBookingEvent(
+  booking: {
+    id: string; professional_id: string; client_name: string; date_iso: string;
+    time: string; duration_minutes: number; service_title: string;
+  },
+  existingEventId: string,
+): Promise<string | null> {
+  const connection = await getConnection(booking.professional_id);
+  if (!connection) return null;
+  if (!/^[0-9a-z_]{5,1024}$/i.test(existingEventId)) throw new Error('Evento inválido.');
+  const { start, end } = bookingInterval(booking.date_iso, booking.time, booking.duration_minutes);
+  const { data } = await googleCalendarRequest(
+    connection,
+    `calendars/${encodeURIComponent(connection.calendar_id)}/events/${encodeURIComponent(existingEventId)}`,
+    'PATCH',
+    {
+      summary: `${booking.service_title} • ${booking.client_name}`,
+      start: { dateTime: start.toISOString(), timeZone: CALENDAR_TIME_ZONE },
+      end: { dateTime: end.toISOString(), timeZone: CALENDAR_TIME_ZONE },
+      extendedProperties: { private: { fluxoRealBookingId: booking.id } },
+    },
+  );
+  return (data.id as string) || existingEventId;
 }
 
 export async function deleteGoogleBookingEvent(professionalId: string, eventId: string) {

@@ -21,6 +21,9 @@ export type ShopSettings = {
   backgroundColor: string;
   cancellationWindowHours: number;
   cancellationFeePercent: number;
+  depositEnabled: boolean;
+  depositType: 'fixed' | 'percent';
+  depositValue: number;
   address: string;
   mapUrl: string;
   openingHours: Record<WeekDayIndex, DayHours>;
@@ -59,6 +62,9 @@ export function defaultShopSettings(): ShopSettings {
     backgroundColor: '#1C1917',
     cancellationWindowHours: 3,
     cancellationFeePercent: 50,
+    depositEnabled: false,
+    depositType: 'fixed',
+    depositValue: 0,
     address: USE_MOCK_DATA ? 'R. Augusta, 1200 - São Paulo, SP' : '',
     mapUrl: USE_MOCK_DATA ? 'https://maps.google.com/?q=R.+Augusta,+1200+-+São+Paulo,+SP' : '',
     openingHours: defaultOpeningHours(),

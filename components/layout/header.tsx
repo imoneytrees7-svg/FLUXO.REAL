@@ -3,12 +3,13 @@
 import { useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Search, Bell, ChevronDown, LogOut, LifeBuoy, ArrowLeft, LayoutDashboard } from 'lucide-react';
+import { Search, ChevronDown, LogOut, LifeBuoy, ArrowLeft, LayoutDashboard } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { getSessionUser, signOutUser } from '@/lib/auth-service';
 import { ROLE_LABELS, isOwner, isBackofficeRole } from '@/lib/auth-types';
 import { getShopSettings, subscribeShopSettings } from '@/lib/settings-service';
 import { SUPPORT_WHATSAPP_URL } from '@/components/layout/nav-config';
+import { NotificationCenter } from '@/components/layout/notification-center';
 import type { User } from '@/lib/auth-types';
 
 const initialsOf = (name: string) =>
@@ -90,11 +91,7 @@ export function Header() {
           </Link>
         )}
 
-        {/* Notifications */}
-        <button className="relative flex h-9 w-9 items-center justify-center rounded-lg text-zinc-300 transition-colors hover:bg-chumbo-800">
-          <Bell className="h-5 w-5" strokeWidth={1.75} />
-          <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-couro-500 ring-2 ring-chumbo-900" />
-        </button>
+        <NotificationCenter />
 
         {/* User menu */}
         <div className="relative" ref={menuRef}>
