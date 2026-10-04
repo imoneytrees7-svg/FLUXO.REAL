@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Mail, Lock, Eye, EyeOff, Loader2, User as UserIcon, Scissors, Ticket } from 'lucide-react';
 import { FluxoRealLogo } from '@/components/brand/fluxo-real-logo';
 import { cn } from '@/lib/utils';
-import { loginWithEmail, signUpWithEmail, loginWithGoogle, getSessionUser, resendConfirmation, isMockMode } from '@/lib/auth-service';
+import { loginWithEmail, signUpWithEmail, loginWithGoogle, getSessionUser, resendConfirmation, requestPasswordRecovery, isMockMode } from '@/lib/auth-service';
 import { resolvePostLoginPath } from '@/lib/post-login-routing';
 import { USE_MOCK_DATA } from '@/lib/config';
 import { isPlatformAdmin } from '@/lib/platform-admin';
@@ -91,6 +91,21 @@ export function UnifiedLogin({
       const shape = err as { message?: string };
       setError(shape?.message || 'Não foi possível iniciar o login com Google.');
       setGoogleLoading(false);
+    }
+  };
+
+  const handlePasswordRecovery = async () => {
+    setError('');
+    setInfo('');
+    setLoading(true);
+    try {
+      await requestPasswordRecovery(email);
+      setInfo('Se este e-mail estiver cadastrado, enviaremos um link para redefinir a senha. Verifique também o spam.');
+    } catch (err) {
+      const shape = err as { message?: string };
+      setError(shape?.message || 'Não foi possível enviar o link de recuperação.');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -318,6 +333,19 @@ export function UnifiedLogin({
                 </button>
               </div>
             </div>
+
+            {tab === 'signin' && !isMockMode() && (
+              <div className="text-right">
+                <button
+                  type="button"
+                  onClick={() => void handlePasswordRecovery()}
+                  disabled={loading || !email.trim()}
+                  className="text-sm text-couro-400 transition-colors hover:text-couro-300 disabled:opacity-50"
+                >
+                  Esqueci minha senha
+                </button>
+              </div>
+            )}
 
             {error && (
               <p className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-medium text-red-400">

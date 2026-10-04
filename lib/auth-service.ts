@@ -22,6 +22,8 @@ function mapSupabaseError(message: string): string {
   if (/User already registered/i.test(message)) return 'Já existe uma conta com este e-mail.';
   if (/Password should be at least/i.test(message)) return 'A senha deve ter pelo menos 6 caracteres.';
   if (/Email not confirmed/i.test(message)) return 'E-mail ainda não confirmado. Use Reenviar confirmação ou entre com Google se esta foi a forma de cadastro.';
+  const recoveryCooldown = message.match(/only request this after\s+(\d+)\s+seconds/i);
+  if (recoveryCooldown) return `Aguarde ${recoveryCooldown[1]} segundos antes de pedir outro link de recuperação.`;
   if (/rate limit|too many|security purposes/i.test(message)) return 'Limite de tentativas atingido. Aguarde alguns minutos antes de tentar novamente.';
   if (/sending.*email|smtp|email address not authorized/i.test(message)) return 'Não foi possível enviar o e-mail de confirmação. Entre em contato com o suporte.';
   return 'Não foi possível concluir. Tente novamente.';
@@ -203,6 +205,28 @@ export async function resendConfirmation(email: string): Promise<void> {
     options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
   });
   if (error) throw { message: mapSupabaseError(error.message), code: error.code } as AuthErrorShape;
+}
+
+export async function requestPasswordRecovery(email: string): Promise<void> {
+  if (USE_MOCK_DATA) {
+    throw { message: 'Recuperação de senha indisponível no modo demonstração.' } as AuthErrorShape;
+  }
+  if (typeof window === 'undefined') {
+    throw { message: 'Não foi possível iniciar a recuperação de senha.' } as AuthErrorShape;
+  }
+
+  // The short-lived intent cookie survives the email round trip when the user
+  // opens the message in the same browser. The callback exchanges the one-time
+  // PKCE code and then routes directly to the password form.
+  const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+  document.cookie = `fluxo-real-password-recovery=1; Path=/auth/callback; Max-Age=600; SameSite=Lax${secure}`;
+  const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+    redirectTo: `${window.location.origin}/auth/callback`,
+  });
+  if (error) {
+    document.cookie = `fluxo-real-password-recovery=; Path=/auth/callback; Max-Age=0; SameSite=Lax${secure}`;
+    throw { message: mapSupabaseError(error.message), code: error.code } as AuthErrorShape;
+  }
 }
 
 export async function signOutUser(): Promise<void> {
