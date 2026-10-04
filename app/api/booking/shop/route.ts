@@ -14,6 +14,45 @@ function formatDuration(minutes: number) {
   return remainder ? `${hours}h ${remainder}min` : `${hours}h`;
 }
 
+const CLOCK = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+
+function publicSchedule(value: unknown): Barber['schedule'] {
+  const schedule = defaultWeekSchedule();
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return schedule;
+
+  const source = value as Record<string, unknown>;
+  for (let day = 0; day <= 6; day += 1) {
+    const raw = source[String(day)];
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+    const entry = raw as Record<string, unknown>;
+    const validStart = typeof entry.start === 'string' && CLOCK.test(entry.start);
+    const validEnd = typeof entry.end === 'string' && CLOCK.test(entry.end);
+    const start = validStart ? entry.start as string : schedule[day as keyof typeof schedule].start;
+    const end = validEnd ? entry.end as string : schedule[day as keyof typeof schedule].end;
+    const startMinutes = Number(start.slice(0, 2)) * 60 + Number(start.slice(3));
+    const endMinutes = Number(end.slice(0, 2)) * 60 + Number(end.slice(3));
+    const validHours = validStart && validEnd && startMinutes < endMinutes;
+    const breaks = Array.isArray(entry.breaks) ? entry.breaks.flatMap((item, index) => {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) return [];
+      const pause = item as Record<string, unknown>;
+      if (typeof pause.start !== 'string' || !CLOCK.test(pause.start) ||
+          typeof pause.end !== 'string' || !CLOCK.test(pause.end)) return [];
+      const pauseStart = Number(pause.start.slice(0, 2)) * 60 + Number(pause.start.slice(3));
+      const pauseEnd = Number(pause.end.slice(0, 2)) * 60 + Number(pause.end.slice(3));
+      if (pauseStart < startMinutes || pauseEnd > endMinutes || pauseStart >= pauseEnd) return [];
+      return [{ id: `public-${day}-${index}`, start: pause.start, end: pause.end, label: '' }];
+    }) : [];
+
+    schedule[day as keyof typeof schedule] = {
+      weekday: entry.weekday === true && validHours,
+      start,
+      end,
+      breaks,
+    };
+  }
+  return schedule;
+}
+
 export async function GET(request: NextRequest) {
   const slug = request.nextUrl.searchParams.get('slug')?.trim().toLowerCase() ?? '';
   if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(slug)) {
@@ -34,7 +73,7 @@ export async function GET(request: NextRequest) {
 
     const [{ data: professionals, error: professionalError }, { data: services, error: serviceError }] = await Promise.all([
       db.from('professionals')
-        .select('id,name,specialty,photo_url,only_fixed_clients')
+        .select('id,name,specialty,photo_url,only_fixed_clients,schedule')
         .eq('barbershop_id', shop.id).eq('active', true).order('name'),
       db.from('services')
         .select('id,title,description,category,duration_minutes,price,image_url,active,sort_order')
@@ -52,7 +91,7 @@ export async function GET(request: NextRequest) {
       active: true,
       slotMinutes: 30,
       onlyFixedClients: row.only_fixed_clients,
-      schedule: defaultWeekSchedule(),
+      schedule: publicSchedule(row.schedule),
       blocks: [],
       initials: initialsFromName(row.name),
     }));
