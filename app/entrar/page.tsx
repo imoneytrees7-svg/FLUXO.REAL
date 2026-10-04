@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Scissors, Mail, Lock, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { loginWithEmail } from '@/lib/auth-service';
 import { resolvePostLoginPath } from '@/lib/post-login-routing';
+import { isPlatformAdmin } from '@/lib/platform-admin';
 import { getShopSettings, subscribeShopSettings } from '@/lib/settings-service';
 
 export default function CustomerLoginPage() {
@@ -24,6 +25,11 @@ export default function CustomerLoginPage() {
     setLoading(true);
     try {
       const user = await loginWithEmail(email, password);
+      if (await isPlatformAdmin(user.id)) {
+        router.replace('/admin/sistema');
+        router.refresh();
+        return;
+      }
       router.push(resolvePostLoginPath(user));
       router.refresh();
     } catch (err) {

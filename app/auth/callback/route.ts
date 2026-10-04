@@ -108,6 +108,13 @@ async function resolveRolePath(
   userId: string,
   signupIntent: string | null,
 ): Promise<string> {
+  const { data: platformAdmin, error: platformAdminError } = await supabase
+    .from('platform_admins')
+    .select('user_id')
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (!platformAdminError && platformAdmin) return '/admin/sistema';
+
   const { data, error } = await supabase
     .from('profiles')
     .select('role, status, barbershop_id')
