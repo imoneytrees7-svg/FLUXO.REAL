@@ -6,8 +6,10 @@ export function safeBookingRedirect(redirectTo?: string | null): string | null {
   try {
     const target = new URL(redirectTo, 'https://fluxoreal.invalid');
     if (target.origin !== 'https://fluxoreal.invalid') return null;
-    const match = target.pathname.match(/^\\/agendar\\/([a-z0-9][a-z0-9-]{0,62})$/i);
-    if (!match) return null;
+    const prefix = '/agendar/';
+    if (!target.pathname.startsWith(prefix)) return null;
+    const slug = target.pathname.slice(prefix.length);
+    if (!/^[a-z0-9][a-z0-9-]{0,62}$/i.test(slug)) return null;
     const query = new URLSearchParams();
     const vip = target.searchParams.get('vip');
     if (vip && /^[a-z0-9-]{1,80}$/i.test(vip)) query.set('vip', vip);
