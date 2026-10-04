@@ -271,7 +271,7 @@ export default function ConfiguracoesPage() {
           </div>
           <div>
             <h3 className="font-display text-xl font-700 text-chumbo-900">Identidade Visual</h3>
-            <p className="text-sm text-zinc-500">Logo, capa e cor aplicados na tela de agendamento.</p>
+            <p className="text-sm text-zinc-500">Logo, capa e cores do agendamento e do painel de controle.</p>
           </div>
         </div>
 
