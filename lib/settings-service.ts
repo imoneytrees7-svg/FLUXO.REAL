@@ -164,6 +164,7 @@ async function loadFromDatabase(): Promise<void> {
 export async function saveShopSettings(
   values: Partial<ShopSettings>,
 ): Promise<ShopSettings> {
+  const requestRevision = sessionRevision;
   const next: ShopSettings = { ...settings, ...values, slug: slugify(values.slug ?? settings.slug), primaryColor: normalizeHex(values.primaryColor ?? settings.primaryColor) };
 
   if (!/^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$/.test(next.slug)) {
@@ -173,6 +174,9 @@ export async function saveShopSettings(
   if (!USE_MOCK_DATA) {
     const { data: rpc, error: rpcError } = await supabase.rpc('get_my_barbershop');
     if (rpcError) throw rpcError;
+    if (requestRevision !== sessionRevision) {
+      throw new Error('A empresa da sessão mudou. Confira os dados antes de salvar novamente.');
+    }
     const shopId = rpc?.[0]?.id as string | undefined;
     if (shopId !== myShopId) {
       await loadFromDatabase();
@@ -207,6 +211,9 @@ export async function saveShopSettings(
       if (error?.code === '23505') throw new Error('Este endereço já pertence a outra empresa. Escolha outro.');
       if (error) throw error;
       if (!updated || updated.slug !== next.slug) throw new Error('Não foi possível confirmar a gravação do endereço.');
+    }
+    if (requestRevision !== sessionRevision || shopId !== myShopId) {
+      throw new Error('A empresa da sessão mudou. Confira os dados antes de salvar novamente.');
     }
   }
 
