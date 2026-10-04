@@ -15,6 +15,7 @@ import { useSlotAvailability } from '@/hooks/use-booking-routing';
 import { supabase } from '@/lib/supabase';
 import { defaultShopSettings } from '@/lib/settings-types';
 import type { PublicShop } from '@/lib/public-booking-data';
+import type { ShopSettings } from '@/lib/settings-types';
 import { getShopSettings, subscribeShopSettings } from '@/lib/settings-service';
 import { shade, readableOn, hexToRgba } from '@/lib/color';
 import { notifySuccess, notifyError } from '@/lib/notify';
@@ -39,8 +40,20 @@ import {
   Loader2,
   PartyPopper,
   MapPin,
+  MessageCircle,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import { normalizePhoneDigits } from '@/lib/client-service';
+
+function configuredDeposit(price: number, settings: Pick<ShopSettings, 'depositEnabled' | 'depositType' | 'depositValue'>): number {
+  if (!settings.depositEnabled || settings.depositValue <= 0) return 0;
+  const amount = settings.depositType === 'percent' ? price * settings.depositValue / 100 : settings.depositValue;
+  return Math.min(price, Math.round(amount * 100) / 100);
+}
+
+function formatMoney(value: number): string {
+  return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
+}
 
 type ClientBookingFlowProps = {
   shopName: string;
@@ -170,6 +183,8 @@ export function ClientBookingFlow({
   const [contactError, setContactError] = useState('');
   const [confirming, setConfirming] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
+  const [confirmedDeposit, setConfirmedDeposit] = useState(0);
+  const [depositWasRequested, setDepositWasRequested] = useState(false);
   const brand = useBrandVars(publicShop);
   const settings = brand.settings;
 
@@ -236,7 +251,7 @@ export function ClientBookingFlow({
         dateIso,
         time: selectedTime ?? '',
         price: selectedService.price,
-        deposit: 0,
+        deposit: configuredDeposit(selectedService.price, settings),
         paymentMethod: 'local',
       };
 
@@ -259,6 +274,9 @@ export function ClientBookingFlow({
           const result = await response.json().catch(() => null);
           throw new Error(result?.error || 'Não foi possível concluir o agendamento.');
         }
+        const result = await response.json() as { depositEnabled?: boolean; depositAmount?: number };
+        setDepositWasRequested(result.depositEnabled === true && Number(result.depositAmount) > 0);
+        setConfirmedDeposit(Number.isFinite(result.depositAmount) ? Number(result.depositAmount) : 0);
       } else {
         const commission = resolveCommissionForService(selectedService.id);
         const confirmation = confirmBooking(confirmationData);
@@ -270,6 +288,9 @@ export function ClientBookingFlow({
           commission?.pct ?? 0,
           commission ? commission.amount(selectedService.price) : 0,
         );
+        const mockDeposit = configuredDeposit(selectedService.price, settings);
+        setDepositWasRequested(mockDeposit > 0);
+        setConfirmedDeposit(mockDeposit);
       }
 
       if (!publicShopId && isVipAccess && preselectedBarber) {
@@ -290,6 +311,18 @@ export function ClientBookingFlow({
   };
 
   if (confirmed) {
+    const whatsappDigits = normalizePhoneDigits(settings.whatsapp);
+    const depositMessage = [
+      `Olá! Acabei de agendar na ${shopName} e gostaria de receber o link para pagar o sinal.`,
+      `Cliente: ${clientName.trim()}`,
+      `Serviço: ${selectedService?.title ?? ''}`,
+      `Profissional: ${selectedBarber?.name ?? preselectedBarber?.name ?? 'Sem preferência'}`,
+      `Data: ${selectedDate ?? ''} às ${selectedTime ?? ''}`,
+      `Sinal: ${formatMoney(confirmedDeposit)}`,
+    ].join('\n');
+    const depositRequestUrl = /^55[1-9]\d{9,10}$/.test(whatsappDigits)
+      ? `https://wa.me/${whatsappDigits}?text=${encodeURIComponent(depositMessage)}`
+      : null;
     return (
       <div className="min-h-screen bg-chumbo-950 flex items-center justify-center px-4" style={brand.style}>
         <style>{`
@@ -304,7 +337,7 @@ export function ClientBookingFlow({
             Agendamento Confirmado!
           </h1>
           <p className="mt-2 text-sm text-zinc-400">
-            Seu horário foi reservado com sucesso. Você receberá uma confirmação em breve.
+            Seu horário está reservado. Se precisar alterar ou cancelar, fale diretamente com a empresa.
           </p>
           <div className="mt-6 rounded-2xl border border-chumbo-700 bg-chumbo-900 p-5 text-left">
             <div className="space-y-2.5">
@@ -328,8 +361,26 @@ export function ClientBookingFlow({
               </div>
               <div className="flex justify-between text-sm border-t border-chumbo-700 pt-2.5">
                 <span className="text-zinc-500">Pagamento</span>
-                <span className="font-bold text-emerald-400">No local, no dia do atendimento</span>
+                <span className="font-bold text-emerald-400">
+                  {depositWasRequested ? `Sinal pendente: ${formatMoney(confirmedDeposit)}` : 'No local, no dia do atendimento'}
+                </span>
               </div>
+              {depositWasRequested && (
+                <div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4">
+                  <p className="text-sm font-semibold text-amber-300">Solicite o link para pagar o sinal</p>
+                  <p className="mt-1 text-xs leading-5 text-amber-100/80">
+                    O sinal de {formatMoney(confirmedDeposit)} foi definido pela empresa. Ele ainda não foi pago nem cobrado automaticamente; o restante é pago no estabelecimento.
+                  </p>
+                  {depositRequestUrl ? (
+                    <a href={depositRequestUrl} target="_blank" rel="noopener noreferrer"
+                      className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-3 text-sm font-bold text-white hover:bg-emerald-500">
+                      <MessageCircle className="h-4 w-4" /> Pedir link de pagamento pelo WhatsApp
+                    </a>
+                  ) : (
+                    <p className="mt-3 text-xs text-amber-100/80">Peça o link diretamente ao estabelecimento. O WhatsApp de contato ainda não está configurado.</p>
+                  )}
+                </div>
+              )}
             </div>
           </div>
           {onLogout && (
@@ -812,7 +863,7 @@ export function ClientBookingFlow({
                 Confirme seu agendamento
               </h1>
               <p className="mt-1 text-sm text-zinc-400">
-                Revise os detalhes e pague o sinal para garantir seu horário.
+                Revise os dados do atendimento. O pagamento será feito diretamente na empresa.
               </p>
             </div>
 
@@ -926,19 +977,23 @@ export function ClientBookingFlow({
               </div>
             )}
 
-            {/* Payment — on-site only (informative) */}
-            <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-5 mb-4">
+            {/* Payment method and optional manually requested deposit */}
+            <div className={cn('mb-4 rounded-2xl border p-5', settings.depositEnabled ? 'border-amber-500/30 bg-amber-500/10' : 'border-emerald-500/30 bg-emerald-500/10')}>
               <div className="flex items-start gap-3">
-                <CircleDollarSign className="mt-0.5 h-5 w-5 shrink-0 text-emerald-400" strokeWidth={1.75} />
-                <div>
-                  <p className="text-sm font-semibold text-emerald-400">Pagamento no estabelecimento</p>
-                  <p className="mt-0.5 text-xs text-emerald-300/80">
-                    Sem cobrança online. Você paga diretamente na barbearia, no dia do atendimento.
+                <CircleDollarSign className={cn('mt-0.5 h-5 w-5 shrink-0', settings.depositEnabled ? 'text-amber-300' : 'text-emerald-400')} strokeWidth={1.75} />
+                <div className="min-w-0 flex-1">
+                  <p className={cn('text-sm font-semibold', settings.depositEnabled ? 'text-amber-300' : 'text-emerald-400')}>
+                    {settings.depositEnabled ? 'Sinal solicitado pela empresa' : 'Pagamento no estabelecimento'}
+                  </p>
+                  <p className={cn('mt-0.5 text-xs leading-5', settings.depositEnabled ? 'text-amber-100/80' : 'text-emerald-300/80')}>
+                    {settings.depositEnabled
+                      ? `Sinal de ${formatMoney(configuredDeposit(selectedService.price, settings))}. Após reservar, você poderá pedir o link pelo WhatsApp. Nenhuma cobrança será feita automaticamente.`
+                      : 'Sem cobrança online. Você paga diretamente no estabelecimento, no dia do atendimento.'}
                   </p>
                 </div>
-                <span className="ml-auto shrink-0 text-right">
-                  <span className="block text-[10px] uppercase tracking-wide text-emerald-300/70">Valor a ser pago</span>
-                  <span className="font-display text-xl font-800 text-emerald-400 tnum">R$ {selectedService.price},00</span>
+                <span className="shrink-0 text-right">
+                  <span className="block text-[10px] uppercase tracking-wide text-zinc-400">Total do serviço</span>
+                  <span className="font-display text-xl font-800 text-white tnum">{formatMoney(selectedService.price)}</span>
                 </span>
               </div>
             </div>
