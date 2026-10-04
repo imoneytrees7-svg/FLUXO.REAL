@@ -41,6 +41,9 @@ function applySettings(next: ShopSettings): void {
     backgroundColor: normalizeHex(next.backgroundColor, defaults.backgroundColor),
     cancellationWindowHours: normalizeInteger(next.cancellationWindowHours, defaults.cancellationWindowHours, 0, 24),
     cancellationFeePercent: normalizeInteger(next.cancellationFeePercent, defaults.cancellationFeePercent, 0, 100),
+    depositEnabled: Boolean(next.depositEnabled),
+    depositType: next.depositType === 'percent' ? 'percent' : 'fixed',
+    depositValue: Number.isFinite(next.depositValue) && next.depositValue >= 0 ? Math.round(next.depositValue * 100) / 100 : defaults.depositValue,
   };
   notify();
 }
@@ -92,6 +95,9 @@ type ShopRow = {
   background_color: string | null;
   cancellation_window_hours: number | null;
   cancellation_fee_percent: number | null;
+  deposit_enabled: boolean | null;
+  deposit_type: string | null;
+  deposit_value: number | null;
   phone: string | null;
   whatsapp: string | null;
   whatsapp_message_template: string | null;
@@ -131,6 +137,9 @@ function mapShopRow(row: ShopRow): ShopSettings {
     backgroundColor: row.background_color || defaults.backgroundColor,
     cancellationWindowHours: row.cancellation_window_hours ?? defaults.cancellationWindowHours,
     cancellationFeePercent: row.cancellation_fee_percent ?? defaults.cancellationFeePercent,
+    depositEnabled: row.deposit_enabled ?? defaults.depositEnabled,
+    depositType: row.deposit_type === 'percent' ? 'percent' : 'fixed',
+    depositValue: row.deposit_value ?? defaults.depositValue,
     address: row.address ?? defaults.address,
     mapUrl: row.address
       ? `https://maps.google.com/?q=${encodeURIComponent(row.address)}`
@@ -190,6 +199,11 @@ export async function saveShopSettings(
     backgroundColor: normalizeHex(values.backgroundColor ?? settings.backgroundColor, defaultShopSettings().backgroundColor),
     cancellationWindowHours: normalizeInteger(values.cancellationWindowHours ?? settings.cancellationWindowHours, settings.cancellationWindowHours, 0, 24),
     cancellationFeePercent: normalizeInteger(values.cancellationFeePercent ?? settings.cancellationFeePercent, settings.cancellationFeePercent, 0, 100),
+    depositEnabled: values.depositEnabled ?? settings.depositEnabled,
+    depositType: (values.depositType ?? settings.depositType) === 'percent' ? 'percent' : 'fixed',
+    depositValue: Number.isFinite(values.depositValue ?? settings.depositValue) && (values.depositValue ?? settings.depositValue) >= 0
+      ? Math.round((values.depositValue ?? settings.depositValue) * 100) / 100
+      : settings.depositValue,
   };
 
   if (!/^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$/.test(next.slug)) {
@@ -226,6 +240,9 @@ export async function saveShopSettings(
           background_color: next.backgroundColor,
           cancellation_window_hours: next.cancellationWindowHours,
           cancellation_fee_percent: next.cancellationFeePercent,
+          deposit_enabled: next.depositEnabled,
+          deposit_type: next.depositType,
+          deposit_value: next.depositValue,
           phone: next.phone,
           whatsapp: next.whatsapp,
           whatsapp_message_template: next.whatsappMessageTemplate,
