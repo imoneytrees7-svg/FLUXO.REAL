@@ -48,10 +48,15 @@ export default function ConfiguracoesPage() {
   const logoInputRef = useRef<HTMLInputElement>(null);
   const bannerInputRef = useRef<HTMLInputElement>(null);
 
-  const [cancellationFee, setCancellationFee] = useState('50');
-  const [cancellationWindow, setCancellationWindow] = useState('3');
+  const [cancellationFee, setCancellationFee] = useState(() => String(getShopSettings().cancellationFeePercent));
+  const [cancellationWindow, setCancellationWindow] = useState(() => String(getShopSettings().cancellationWindowHours));
 
-  useEffect(() => subscribeShopSettings(() => setShop(getShopSettings())), []);
+  useEffect(() => subscribeShopSettings(() => {
+    const settings = getShopSettings();
+    setShop(settings);
+    setCancellationFee(String(settings.cancellationFeePercent));
+    setCancellationWindow(String(settings.cancellationWindowHours));
+  }), []);
 
   const patch = (values: Partial<ShopSettings>) => setShop((prev) => ({ ...prev, ...values }));
 
@@ -75,6 +80,20 @@ export default function ConfiguracoesPage() {
 
   const handleSave = async () => {
     if (uploadingImage) return;
+    const cancellationWindowHours = Number(cancellationWindow);
+    const cancellationFeePercent = Number(cancellationFee);
+    if (!Number.isInteger(cancellationWindowHours) || cancellationWindowHours < 0 || cancellationWindowHours > 24) {
+      notifyError('Prazo inválido', 'Escolha um prazo entre 0 e 24 horas antes do serviço.');
+      return;
+    }
+    if (!Number.isInteger(cancellationFeePercent) || cancellationFeePercent < 0 || cancellationFeePercent > 100) {
+      notifyError('Taxa inválida', 'Informe uma taxa entre 0% e 100%.');
+      return;
+    }
+    if (!isValidHex(shop.primaryColor) || !isValidHex(shop.backgroundColor)) {
+      notifyError('Cor inválida', 'Informe uma cor hexadecimal válida para a identidade visual.');
+      return;
+    }
     if (shop.whatsapp.trim() && !whatsappRecipient(shop.whatsapp)) {
       notifyError('Número inválido', 'Informe o WhatsApp da barbearia com DDD, por exemplo (11) 99999-9999.');
       return;
@@ -88,9 +107,12 @@ export default function ConfiguracoesPage() {
       const next = await saveShopSettings({
         ...shop,
         slug: slugify(shop.slug),
-        primaryColor: isValidHex(shop.primaryColor) ? shop.primaryColor : '#D97706',
+        cancellationWindowHours,
+        cancellationFeePercent,
       });
       setShop(next);
+      setCancellationWindow(String(next.cancellationWindowHours));
+      setCancellationFee(String(next.cancellationFeePercent));
       if (previous.logoUrl && previous.logoUrl !== next.logoUrl) void deleteStorageAsset(previous.logoUrl);
       if (previous.bannerUrl && previous.bannerUrl !== next.bannerUrl) void deleteStorageAsset(previous.bannerUrl);
       setSaved(true);
@@ -102,6 +124,7 @@ export default function ConfiguracoesPage() {
   };
 
   const colorValid = isValidHex(shop.primaryColor);
+  const backgroundColorValid = isValidHex(shop.backgroundColor);
   const previewLink = useMemo(() => `/agendar/${slugify(shop.slug) || 'sua-empresa'}`, [shop.slug]);
 
   const sections: { id: string; label: string; icon: LucideIcon }[] = [
@@ -205,6 +228,7 @@ export default function ConfiguracoesPage() {
             />
           </div>
         </div>
+
       </section>
 
       <section id="whatsapp" className="rounded-2xl bg-white p-5 sm:p-6 shadow-card mb-4 animate-fade-in-up">
@@ -398,6 +422,48 @@ export default function ConfiguracoesPage() {
             </div>
           </div>
         </div>
+
+        <div className="mt-6 border-t border-zinc-100 pt-5">
+          <label htmlFor="dashboard-background-color" className="mb-2 block text-sm font-medium text-zinc-700">
+            Cor de Fundo do Dashboard
+          </label>
+          <div className="flex flex-wrap items-center gap-3">
+            <input
+              id="dashboard-background-color"
+              type="color"
+              value={backgroundColorValid ? shop.backgroundColor : '#1C1917'}
+              onChange={(e) => patch({ backgroundColor: e.target.value })}
+              className="h-10 w-14 cursor-pointer rounded-lg border border-zinc-200 bg-white p-1"
+              title="Escolher cor de fundo do dashboard"
+            />
+            <input
+              type="text"
+              aria-label="Código hexadecimal da cor de fundo"
+              value={shop.backgroundColor}
+              onChange={(e) => patch({ backgroundColor: e.target.value })}
+              maxLength={7}
+              placeholder="#1C1917"
+              className={cn(
+                'w-28 rounded-lg border px-3 py-2 text-sm tnum outline-none transition-colors',
+                backgroundColorValid
+                  ? 'border-zinc-200 text-chumbo-900 focus:border-couro-500 focus:ring-1 focus:ring-couro-500'
+                  : 'border-red-300 text-red-600 focus:border-red-400 focus:ring-1 focus:ring-red-200',
+              )}
+            />
+            <span className="text-xs text-zinc-500">Aplicada apenas ao dashboard desta empresa.</span>
+          </div>
+          <div className="mt-4 rounded-xl border border-zinc-200 p-3">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-400">Prévia do fundo do painel</p>
+            <div
+              className="flex h-20 items-end rounded-lg p-3"
+              style={{ backgroundColor: backgroundColorValid ? shop.backgroundColor : '#1C1917' }}
+            >
+              <span className="rounded-md px-3 py-1.5 text-sm font-semibold text-white" style={{ backgroundColor: `${backgroundColorValid ? shop.backgroundColor : '#1C1917'}CC` }}>
+                Fluxo Real · Visão Geral
+              </span>
+            </div>
+          </div>
+        </div>
       </section>
 
       {/* Section: Localização e horários */}
@@ -551,12 +617,14 @@ export default function ConfiguracoesPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className="mb-1.5 block text-sm font-medium text-zinc-700">
-              Janela para cancelamento gratuito (horas antes)
+              Antecedência mínima para cancelar (horas, até 24)
             </label>
             <div className="relative">
               <input
                 type="number"
                 min="0"
+                max="24"
+                step="1"
                 value={cancellationWindow}
                 onChange={(e) => setCancellationWindow(e.target.value)}
                 className="w-full rounded-lg border border-zinc-200 px-3 py-2.5 pr-10 text-sm text-chumbo-900 tnum outline-none transition-colors focus:border-couro-500 focus:ring-1 focus:ring-couro-500"
@@ -583,8 +651,7 @@ export default function ConfiguracoesPage() {
         </div>
 
         <p className="mt-3 text-xs text-zinc-500 leading-relaxed">
-          Clientes que cancelam com menos de {cancellationWindow}h de antecedência
-          pagam {cancellationFee}% do valor do serviço como taxa de retenção.
+          O prazo configurado é de {cancellationWindow}h antes do serviço. A regra de retenção de {cancellationFee}% fica salva como referência; o Fluxo Real não cobra essa taxa automaticamente.
         </p>
       </section>
 
