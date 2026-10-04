@@ -7,14 +7,10 @@ import { AdminDashboard } from '@/components/dashboard/admin-dashboard';
 import { FluxoRealLogo } from '@/components/brand/fluxo-real-logo';
 import { getSessionUser } from '@/lib/auth-service';
 import { isBackofficeRole } from '@/lib/auth-types';
-import { getShopSettings, subscribeShopSettings } from '@/lib/settings-service';
 import type { User } from '@/lib/auth-types';
 
 export function HomeExperience({ landing }: { landing: React.ReactNode }) {
   const [user, setUser] = useState<User | null | undefined>(undefined);
-  const [shopName, setShopName] = useState(getShopSettings().name);
-
-  useEffect(() => subscribeShopSettings(() => setShopName(getShopSettings().name)), []);
   useEffect(() => {
     let mounted = true;
     void getSessionUser().then((sessionUser) => {
@@ -35,12 +31,12 @@ export function HomeExperience({ landing }: { landing: React.ReactNode }) {
     <main className="flex min-h-screen items-center justify-center bg-chumbo-950 px-4">
       <div className="w-full max-w-sm rounded-2xl border border-chumbo-700 bg-chumbo-900 p-8 text-center shadow-card">
         <div className="mb-4 text-xl"><FluxoRealLogo /></div>
-        <h1 className="font-display text-2xl font-extrabold text-white">{shopName}</h1>
+        <h1 className="font-display text-2xl font-extrabold text-white">Agende na empresa certa</h1>
         <p className="mt-2 text-sm text-zinc-400">
-          {firstName ? `Olá, ${firstName}! ` : ''}Pronto para o seu horário?
+          {firstName ? `Olá, ${firstName}! ` : ''}Abra o link de agendamento compartilhado pela barbearia ou salão.
         </p>
-        <Link href="/agendar/barbearia-navalha" className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-couro-600 py-3 text-sm font-semibold text-chumbo-950 hover:bg-couro-500">
-          <CalendarDays className="h-4 w-4" /> Agendar horário
+        <Link href="/agendar" className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-couro-600 py-3 text-sm font-semibold text-chumbo-950 hover:bg-couro-500">
+          <CalendarDays className="h-4 w-4" /> Informar link da empresa
         </Link>
       </div>
     </main>

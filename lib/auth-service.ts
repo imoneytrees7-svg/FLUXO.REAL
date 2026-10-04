@@ -1,6 +1,6 @@
 'use client';
 
-import { resolvePostLoginPath } from './post-login-routing';
+import { resolvePostLoginPath, safeBookingRedirect } from './post-login-routing';
 
 import { supabase } from '@/lib/supabase';
 import type { User, UserRole } from './auth-types';
@@ -125,7 +125,7 @@ export async function loginWithEmail(
   return user;
 }
 
-export async function loginWithGoogle(signupRole?: 'owner' | 'client'): Promise<void> {
+export async function loginWithGoogle(signupRole?: 'owner' | 'client', redirectTo?: string | null): Promise<void> {
   if (USE_MOCK_DATA) {
     throw { message: 'Login com Google indisponível no modo demonstração.' } as AuthErrorShape;
   }
@@ -135,16 +135,21 @@ export async function loginWithGoogle(signupRole?: 'owner' | 'client'): Promise<
   // Keep the OAuth redirect URL unchanged so Supabase's exact allow-list entry
   // still works. This short-lived cookie carries signup intent to the callback.
   if (typeof window !== 'undefined') {
-    document.cookie = `fluxo-real-oauth-signup=${signupRole ?? 'login'}; Path=/auth/callback; Max-Age=600; SameSite=Lax${window.location.protocol === 'https:' ? '; Secure' : ''}`;
+    const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+    const bookingRedirect = safeBookingRedirect(redirectTo);
+    document.cookie = `fluxo-real-oauth-signup=${signupRole ?? 'login'}; Path=/auth/callback; Max-Age=600; SameSite=Lax${secure}`;
+    document.cookie = bookingRedirect
+      ? `fluxo-real-oauth-redirect=${bookingRedirect}; Path=/auth/callback; Max-Age=600; SameSite=Lax${secure}`
+      : `fluxo-real-oauth-redirect=; Path=/auth/callback; Max-Age=0; SameSite=Lax${secure}`;
   }
-  const redirectTo =
+  const oauthCallbackUrl =
     typeof window !== 'undefined'
       ? `${window.location.origin}/auth/callback`
       : undefined;
-  console.log('[auth] signInWithOAuth redirectTo:', redirectTo);
+  console.log('[auth] signInWithOAuth redirectTo:', oauthCallbackUrl);
   const { error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
-    options: { redirectTo },
+    options: { redirectTo: oauthCallbackUrl },
   });
   if (error) {
     if (typeof window !== 'undefined') {

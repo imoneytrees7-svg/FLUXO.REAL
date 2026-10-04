@@ -33,7 +33,7 @@ export default function CriarBarbeariaPage() {
         return;
       }
       if (u.role === 'client' && !ownerSignup) {
-        router.replace('/agendar/barbearia-navalha');
+        router.replace('/agendar');
         return;
       }
       if (u.barbershopId) {

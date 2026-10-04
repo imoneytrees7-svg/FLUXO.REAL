@@ -1,5 +1,21 @@
 import type { User, UserRole } from './auth-types';
-import { DEFAULT_SHOP_SLUG_FALLBACK } from './config';
+
+/** Preserve only same-site booking links; no client is sent to a fixed tenant. */
+export function safeBookingRedirect(redirectTo?: string | null): string | null {
+  if (!redirectTo || !redirectTo.startsWith('/') || redirectTo.startsWith('//')) return null;
+  try {
+    const target = new URL(redirectTo, 'https://fluxoreal.invalid');
+    if (target.origin !== 'https://fluxoreal.invalid') return null;
+    if (!/^\\/agendar\\/[a-z0-9][a-z0-9-]{0,62}$/i.test(target.pathname)) return null;
+    const query = new URLSearchParams();
+    const vip = target.searchParams.get('vip');
+    if (vip && /^[a-z0-9-]{1,80}$/i.test(vip)) query.set('vip', vip);
+    if (target.searchParams.get('access') === 'vip') query.set('access', 'vip');
+    return `${target.pathname}${query.size ? `?${query}` : ''}`;
+  } catch {
+    return null;
+  }
+}
 
 // Single source of truth for where each user lands after login. Used by the
 // OAuth callback (server) and the login form (browser) so both always agree.
@@ -14,9 +30,7 @@ export function resolvePostLoginPath(
   if (user.status === 'disabled') return '/login';
   if (user.role === 'owner' && !user.barbershopId) return '/criar-barbearia';
   if (user.role === 'client') {
-    return safeRedirect?.startsWith('/agendar/')
-      ? safeRedirect
-      : `/agendar/${DEFAULT_SHOP_SLUG_FALLBACK}`;
+    return safeBookingRedirect(safeRedirect) ?? '/agendar';
   }
   if (user.status === 'pending') return '/aguardando-aprovacao';
   if (!user.barbershopId) return '/aguardando-aprovacao';
