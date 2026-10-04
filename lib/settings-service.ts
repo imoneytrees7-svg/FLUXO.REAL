@@ -14,6 +14,7 @@ let settings: ShopSettings = defaultShopSettings();
 let started = false;
 let realtimeChannel: ReturnType<typeof supabase.channel> | null = null;
 let myShopId: string | null = null;
+let sessionRevision = 0;
 const listeners = new Set<Listener>();
 
 function notify() {
@@ -51,6 +52,21 @@ function start(): void {
   started = true;
   if (typeof window !== 'undefined') {
     try { window.localStorage.removeItem(LOCAL_CACHE_KEY); } catch { /* storage unavailable */ }
+  }
+  if (!USE_MOCK_DATA) {
+    supabase.auth.onAuthStateChange((event) => {
+      if (event !== 'SIGNED_IN' && event !== 'SIGNED_OUT' && event !== 'USER_UPDATED') return;
+      sessionRevision += 1;
+      myShopId = null;
+      if (realtimeChannel) void supabase.removeChannel(realtimeChannel);
+      realtimeChannel = null;
+      // Clear the previous tenant's theme immediately while the new session loads.
+      applySettings(defaultShopSettings());
+      if (event !== 'SIGNED_OUT') {
+        // Defer Supabase work until after the auth callback to avoid locking auth.
+        window.setTimeout(() => void loadFromDatabase(), 0);
+      }
+    });
   }
   void loadFromDatabase();
 }
@@ -108,9 +124,11 @@ function mapShopRow(row: ShopRow): ShopSettings {
 
 async function loadFromDatabase(): Promise<void> {
   if (USE_MOCK_DATA) return;
+  const requestRevision = sessionRevision;
 
   try {
     const { data: rpc, error: rpcErr } = await supabase.rpc('get_my_barbershop');
+    if (requestRevision !== sessionRevision) return;
     if (!rpcErr && rpc && rpc.length > 0) {
       const nextShopId = rpc[0].id as string;
       if (myShopId !== nextShopId && realtimeChannel) {
@@ -136,6 +154,7 @@ async function loadFromDatabase(): Promise<void> {
   } catch {
     // Fail closed: never retain settings from an unverified shop.
   }
+  if (requestRevision !== sessionRevision) return;
   myShopId = null;
   if (realtimeChannel) void supabase.removeChannel(realtimeChannel);
   realtimeChannel = null;
@@ -194,4 +213,3 @@ export async function saveShopSettings(
   applySettings(next);
   return next;
 }
-
