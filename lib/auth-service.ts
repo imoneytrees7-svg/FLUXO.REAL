@@ -211,7 +211,8 @@ export async function signOutUser(): Promise<void> {
     m.signOut();
     return;
   }
-  await supabase.auth.signOut();
+  const { error } = await supabase.auth.signOut();
+  if (error) throw { message: mapSupabaseError(error.message), code: error.code } as AuthErrorShape;
 }
 
 // ---- Owner onboarding / approvals ----
