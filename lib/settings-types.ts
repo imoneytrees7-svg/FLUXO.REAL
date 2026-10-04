@@ -18,6 +18,9 @@ export type ShopSettings = {
   logoUrl: string | null;
   bannerUrl: string | null;
   primaryColor: string;
+  backgroundColor: string;
+  cancellationWindowHours: number;
+  cancellationFeePercent: number;
   address: string;
   mapUrl: string;
   openingHours: Record<WeekDayIndex, DayHours>;
@@ -53,6 +56,9 @@ export function defaultShopSettings(): ShopSettings {
     logoUrl: null,
     bannerUrl: null,
     primaryColor: '#D97706',
+    backgroundColor: '#1C1917',
+    cancellationWindowHours: 3,
+    cancellationFeePercent: 50,
     address: USE_MOCK_DATA ? 'R. Augusta, 1200 - São Paulo, SP' : '',
     mapUrl: USE_MOCK_DATA ? 'https://maps.google.com/?q=R.+Augusta,+1200+-+São+Paulo,+SP' : '',
     openingHours: defaultOpeningHours(),

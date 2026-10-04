@@ -62,3 +62,22 @@
     background-color: transparent;
   }
 }
+
+/* Dark dashboard surfaces inherit the authenticated business's background
+   palette. These scoped rules do not affect the public booking flow or other
+   businesses rendered in another session. */
+.dashboard-brand-theme.bg-chumbo-900 {
+  background-color: rgb(var(--dashboard-bg-900-rgb)) !important;
+}
+.dashboard-brand-theme [class*="bg-chumbo-950"] {
+  background-color: rgb(var(--dashboard-bg-950-rgb) / var(--tw-bg-opacity, 1)) !important;
+}
+.dashboard-brand-theme [class*="bg-chumbo-900"] {
+  background-color: rgb(var(--dashboard-bg-900-rgb) / var(--tw-bg-opacity, 1)) !important;
+}
+.dashboard-brand-theme [class*="bg-chumbo-800"] {
+  background-color: rgb(var(--dashboard-bg-800-rgb) / var(--tw-bg-opacity, 1)) !important;
+}
+.dashboard-brand-theme [class*="bg-chumbo-700"] {
+  background-color: rgb(var(--dashboard-bg-700-rgb) / var(--tw-bg-opacity, 1)) !important;
+}

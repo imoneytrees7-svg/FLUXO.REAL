@@ -21,8 +21,12 @@ function notify() {
   listeners.forEach((l) => l());
 }
 
-function normalizeHex(hex: string): string {
-  return isValidHexColor(hex) ? hex : defaultShopSettings().primaryColor;
+function normalizeHex(hex: string, fallback = defaultShopSettings().primaryColor): string {
+  return isValidHexColor(hex) ? hex : fallback;
+}
+
+function normalizeInteger(value: number, fallback: number, min: number, max: number): number {
+  return Number.isInteger(value) && value >= min && value <= max ? value : fallback;
 }
 
 function isValidHexColor(hex: string): boolean {
@@ -30,7 +34,14 @@ function isValidHexColor(hex: string): boolean {
 }
 
 function applySettings(next: ShopSettings): void {
-  settings = { ...next, primaryColor: normalizeHex(next.primaryColor) };
+  const defaults = defaultShopSettings();
+  settings = {
+    ...next,
+    primaryColor: normalizeHex(next.primaryColor, defaults.primaryColor),
+    backgroundColor: normalizeHex(next.backgroundColor, defaults.backgroundColor),
+    cancellationWindowHours: normalizeInteger(next.cancellationWindowHours, defaults.cancellationWindowHours, 0, 24),
+    cancellationFeePercent: normalizeInteger(next.cancellationFeePercent, defaults.cancellationFeePercent, 0, 100),
+  };
   notify();
 }
 
@@ -78,6 +89,9 @@ type ShopRow = {
   logo_url: string | null;
   banner_url: string | null;
   primary_color: string;
+  background_color: string | null;
+  cancellation_window_hours: number | null;
+  cancellation_fee_percent: number | null;
   phone: string | null;
   whatsapp: string | null;
   whatsapp_message_template: string | null;
@@ -114,6 +128,9 @@ function mapShopRow(row: ShopRow): ShopSettings {
     logoUrl: row.logo_url,
     bannerUrl: row.banner_url,
     primaryColor: row.primary_color || defaults.primaryColor,
+    backgroundColor: row.background_color || defaults.backgroundColor,
+    cancellationWindowHours: row.cancellation_window_hours ?? defaults.cancellationWindowHours,
+    cancellationFeePercent: row.cancellation_fee_percent ?? defaults.cancellationFeePercent,
     address: row.address ?? defaults.address,
     mapUrl: row.address
       ? `https://maps.google.com/?q=${encodeURIComponent(row.address)}`
@@ -165,7 +182,15 @@ export async function saveShopSettings(
   values: Partial<ShopSettings>,
 ): Promise<ShopSettings> {
   const requestRevision = sessionRevision;
-  const next: ShopSettings = { ...settings, ...values, slug: slugify(values.slug ?? settings.slug), primaryColor: normalizeHex(values.primaryColor ?? settings.primaryColor) };
+  const next: ShopSettings = {
+    ...settings,
+    ...values,
+    slug: slugify(values.slug ?? settings.slug),
+    primaryColor: normalizeHex(values.primaryColor ?? settings.primaryColor),
+    backgroundColor: normalizeHex(values.backgroundColor ?? settings.backgroundColor, defaultShopSettings().backgroundColor),
+    cancellationWindowHours: normalizeInteger(values.cancellationWindowHours ?? settings.cancellationWindowHours, settings.cancellationWindowHours, 0, 24),
+    cancellationFeePercent: normalizeInteger(values.cancellationFeePercent ?? settings.cancellationFeePercent, settings.cancellationFeePercent, 0, 100),
+  };
 
   if (!/^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$/.test(next.slug)) {
     throw new Error('O endereço deve ter de 3 a 50 caracteres: letras, números e hífens.');
@@ -198,6 +223,9 @@ export async function saveShopSettings(
           logo_url: next.logoUrl,
           banner_url: next.bannerUrl,
           primary_color: next.primaryColor,
+          background_color: next.backgroundColor,
+          cancellation_window_hours: next.cancellationWindowHours,
+          cancellation_fee_percent: next.cancellationFeePercent,
           phone: next.phone,
           whatsapp: next.whatsapp,
           whatsapp_message_template: next.whatsappMessageTemplate,
