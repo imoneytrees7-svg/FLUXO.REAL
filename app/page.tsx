@@ -3,20 +3,20 @@ import { HomeExperience } from '@/components/home/home-experience';
 import { MarketingLanding } from '@/components/marketing/marketing-landing';
 
 const siteUrl = 'https://www.fluxoreal.net.br';
-const description = 'Fluxo Real: software de gestão para barbearias com agenda online, clientes, equipe e controle da operação em um só lugar. Conheça os planos Starter, Pro VIP e Empire.';
+const description = 'Fluxo Real: gestão para barbearias e salões de beleza com agenda online, clientes, equipe e controle da operação em um só lugar. Conheça os planos Starter, Pro VIP e Empire.';
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: 'Fluxo Real | Gestão e agenda online para barbearias',
+  title: 'Fluxo Real | Gestão para barbearias e salões de beleza',
   description,
   alternates: { canonical: '/' },
   openGraph: {
     type: 'website', locale: 'pt_BR', url: siteUrl, siteName: 'Fluxo Real',
-    title: 'Fluxo Real | Sua barbearia em fluxo, no seu ritmo',
+    title: 'Fluxo Real | Seu negócio em fluxo, no seu ritmo',
     description,
     images: [{ url: '/fluxo-real-hero.webp', width: 1376, height: 768, alt: 'Interior de barbearia — Fluxo Real' }],
   },
-  twitter: { card: 'summary_large_image', title: 'Fluxo Real | Gestão para barbearias', description, images: ['/fluxo-real-hero.webp'] },
+  twitter: { card: 'summary_large_image', title: 'Fluxo Real | Gestão para negócios de beleza', description, images: ['/fluxo-real-hero.webp'] },
   robots: { index: true, follow: true },
 };
 
@@ -28,7 +28,7 @@ const structuredData = {
     {
       '@type': 'SoftwareApplication', name: 'Fluxo Real', url: siteUrl,
       applicationCategory: 'BusinessApplication', operatingSystem: 'Web',
-      description: 'Plataforma de gestão de barbearias com agenda online e acompanhamento da operação.',
+      description: 'Plataforma de gestão para barbearias e salões de beleza com agenda online e acompanhamento da operação.',
       inLanguage: 'pt-BR',
     },
   ],

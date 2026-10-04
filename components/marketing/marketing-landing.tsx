@@ -38,7 +38,7 @@ const questions = [
     answer: 'Os clientes acessam o link público de agendamento do seu estabelecimento. Você pode compartilhar esse link nos seus canais de atendimento para facilitar o acesso à agenda.',
   },
   {
-    question: 'Posso cadastrar os serviços e os profissionais da minha barbearia?',
+    question: 'Posso cadastrar serviços e profissionais do meu negócio?',
     answer: 'Sim. Você pode organizar os serviços oferecidos e os profissionais que fazem parte da equipe, de acordo com os limites do plano escolhido.',
   },
   {
@@ -50,7 +50,7 @@ const questions = [
     answer: 'Sim. O sistema centraliza os cadastros dos clientes. O plano Pro VIP também prevê recursos de clientes VIP e CRM, incluídos no Empire.',
   },
   {
-    question: 'É possível acompanhar o financeiro da barbearia?',
+    question: 'É possível acompanhar o financeiro do negócio?',
     answer: 'Sim. O sistema reúne informações financeiras da operação para facilitar o acompanhamento do movimento do estabelecimento. Os recursos disponíveis variam conforme o plano.',
   },
   {
@@ -66,7 +66,7 @@ const questions = [
     answer: 'As mensalidades previstas são R$ 49 para o Starter, R$ 97 para o Pro VIP e R$ 197 para o Empire. As assinaturas estão em preparação; a contratação ainda não está disponível nesta página.',
   },
   {
-    question: 'Quais são os primeiros passos para organizar minha barbearia no sistema?',
+    question: 'Quais são os primeiros passos para organizar meu negócio no sistema?',
     answer: 'O fluxo de configuração começa pelo cadastro da empresa. Depois, você organiza profissionais, serviços e horários e compartilha o link público de agendamento com seus clientes.',
   },
 ] as const;
@@ -160,7 +160,7 @@ export function MarketingLanding() {
             <p className="mt-5 max-w-2xl leading-7 text-zinc-400">Um espaço para acompanhar os horários, conhecer seus clientes e manter a rotina da equipe organizada.</p>
             <div className="mt-12 grid gap-5 md:grid-cols-3">
               {[
-                { icon: CalendarDays, title: 'Agenda online', description: 'Organize horários e compartilhe o link da sua barbearia para facilitar os agendamentos.' },
+                { icon: CalendarDays, title: 'Agenda online', description: 'Organize horários e compartilhe o link do seu estabelecimento para facilitar os agendamentos.' },
                 { icon: Users, title: 'Relacionamento com clientes', description: 'Visualize sua base de clientes e prepare atendimentos mais personalizados.' },
                 { icon: WalletCards, title: 'Gestão da operação', description: 'Acompanhe informações financeiras e comissões em um só painel.' },
               ].map(({ icon: Icon, title, description }) => (
