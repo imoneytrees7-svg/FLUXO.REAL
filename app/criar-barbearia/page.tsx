@@ -2,9 +2,8 @@
 
 import { useEffect, useState, FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import Link from 'next/link';
 import { Scissors, Loader2, ArrowRight, Store } from 'lucide-react';
-import { getSessionUser, createBarbershopForOwner } from '@/lib/auth-service';
+import { getSessionUser, createBarbershopForOwner, signOutUser } from '@/lib/auth-service';
 import { FullScreenLoader } from '@/components/auth/full-screen-loader';
 import type { User } from '@/lib/auth-types';
 
@@ -15,6 +14,7 @@ export default function CriarBarbeariaPage() {
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
   const [saving, setSaving] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -73,6 +73,19 @@ export default function CriarBarbeariaPage() {
       const shape = err as { message?: string };
       setError(shape?.message || 'Não foi possível criar a barbearia.');
       setSaving(false);
+    }
+  };
+
+  const handleBackToLogin = async () => {
+    setLeaving(true);
+    setError('');
+    try {
+      await signOutUser();
+      router.replace('/login?manual=1');
+      router.refresh();
+    } catch {
+      setError('Não foi possível encerrar a sessão. Tente novamente.');
+      setLeaving(false);
     }
   };
 
@@ -160,11 +173,16 @@ export default function CriarBarbeariaPage() {
           </form>
         </div>
 
-        <p className="mt-4 text-center text-xs text-zinc-500">
-          <Link href="/login" className="transition-colors hover:text-zinc-300">
-            Voltar para o login
-          </Link>
-        </p>
+        <div className="mt-4 text-center">
+          <button
+            type="button"
+            onClick={handleBackToLogin}
+            disabled={leaving}
+            className="text-xs text-zinc-500 transition-colors hover:text-zinc-300 disabled:opacity-60"
+          >
+            {leaving ? 'Saindo…' : 'Sair e voltar para o login'}
+          </button>
+        </div>
       </div>
     </div>
   );
