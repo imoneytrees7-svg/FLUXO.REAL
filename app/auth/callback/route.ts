@@ -118,8 +118,9 @@ async function resolveRolePath(
     return '/login';
   }
   if (!data) {
-    console.warn('[oauth-callback] Perfil não encontrado para', userId, '— caindo para /criar-barbearia.');
-    return '/criar-barbearia';
+    // Never infer a new owner from a missing profile. A missing row must not send an existing Google login into onboarding.
+    console.warn('[oauth-callback] Perfil não encontrado para', userId, '— encaminhando para login com erro.');
+    return '/login?error=profile_missing';
   }
   // Supabase's OAuth provider does not receive the signup form's selected role.
   // A new Google user therefore starts as a client. An explicit owner signup

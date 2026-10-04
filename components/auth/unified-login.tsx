@@ -15,9 +15,11 @@ type AccountType = 'owner' | 'client';
 
 export function UnifiedLogin({
   redirectTo,
+  manual = false,
   presetAccountType,
 }: {
   redirectTo?: string | null;
+  manual?: boolean;
   presetAccountType?: AccountType;
 }) {
   const router = useRouter();
@@ -50,6 +52,8 @@ export function UnifiedLogin({
           'A sessão foi criada, mas não foi possível ler o usuário. Tente novamente em instantes.',
         unexpected:
           'Erro inesperado no retorno do login com Google. Veja os registros do servidor para o detalhe técnico.',
+        profile_missing:
+          'Sua conta Google foi autenticada, mas o perfil Fluxo Real não foi localizado. Entre em contato com o suporte para corrigir o cadastro antes de tentar novamente.',
       };
       setError(messages[reason ?? ''] ?? 'Não foi possível concluir o login com o Google. Tente novamente.');
       window.history.replaceState(null, '', window.location.pathname);
@@ -57,6 +61,8 @@ export function UnifiedLogin({
   }, []);
 
   useEffect(() => {
+    // Keep the login form visible after the onboarding sign-out action.
+    if (manual) return;
     void getSessionUser().then((user) => {
       console.log('[login] Sessão detectada no /login:', user ? { role: user.role, status: user.status, barbershopId: user.barbershopId } : null);
       if (!user) return;
@@ -67,7 +73,7 @@ export function UnifiedLogin({
       router.replace(resolvePostLoginPath(user, redirectTo));
       router.refresh();
     });
-  }, [router, redirectTo]);
+  }, [router, redirectTo, manual]);
 
   const handleGoogle = async () => {
     setError('');
