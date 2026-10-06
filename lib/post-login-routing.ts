@@ -11,9 +11,8 @@ export function safeBookingRedirect(redirectTo?: string | null): string | null {
     const slug = target.pathname.slice(prefix.length);
     if (!/^[a-z0-9][a-z0-9-]{0,62}$/i.test(slug)) return null;
     const query = new URLSearchParams();
-    const vip = target.searchParams.get('vip');
-    if (vip && /^[a-z0-9-]{1,80}$/i.test(vip)) query.set('vip', vip);
-    if (target.searchParams.get('access') === 'vip') query.set('access', 'vip');
+    const accessToken = target.searchParams.get('access_token');
+    if (accessToken && /^[A-Za-z0-9_-]{43}$/.test(accessToken)) query.set('access_token', accessToken);
     const queryString = query.toString();
     return `${target.pathname}${queryString ? `?${queryString}` : ''}`;
   } catch {

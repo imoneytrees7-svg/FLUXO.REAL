@@ -62,6 +62,7 @@ type ClientBookingFlowProps = {
   publicShop?: PublicShop;
   publicBarbers?: Barber[];
   isVipAccess: boolean;
+  vipAccessToken?: string;
   preselectedBarber: BookingBarber | null;
   visibleBarbers: BookingBarber[];
   lockedBarbers: BookingBarber[];
@@ -123,6 +124,7 @@ export function ClientBookingFlow({
   publicShop,
   publicBarbers,
   isVipAccess,
+  vipAccessToken,
   preselectedBarber,
   visibleBarbers,
   lockedBarbers,
@@ -197,6 +199,7 @@ export function ClientBookingFlow({
     publicShopId,
     publicBarbers,
     selectedService?.durationMinutes ?? 30,
+    vipAccessToken,
   );
   const daySlots = daySlotsResult.daySlots;
   const currentStepIdx = steps.findIndex((s) => s.id === step);
@@ -268,6 +271,7 @@ export function ClientBookingFlow({
             clientName: clientName.trim(),
             clientPhone: clientPhone.trim(),
             isVip: isVipAccess,
+            accessToken: vipAccessToken,
           }),
         });
         if (!response.ok) {

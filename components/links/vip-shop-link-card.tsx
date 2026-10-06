@@ -1,9 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { Copy, Check, Crown, ExternalLink, Share2 } from 'lucide-react';
-import { buildVipShopLink, buildVipShopPath } from '@/lib/link-service';
 
 type VipShopLinkCardProps = {
   slug: string;
@@ -14,8 +13,21 @@ type VipShopLinkCardProps = {
 // including those whose agendas are locked on the public link.
 export function VipShopLinkCard({ slug, whatsappMessage }: VipShopLinkCardProps) {
   const [copied, setCopied] = useState(false);
-  const vipUrl = buildVipShopLink(slug);
-  const vipPath = buildVipShopPath(slug);
+  const [vipUrl, setVipUrl] = useState('');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetch('/api/booking/vip-link', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}),
+    }).then(async (response) => {
+      const result = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(result?.error || 'Não foi possível criar o link VIP.');
+      if (!cancelled) setVipUrl(result.url);
+    }).catch((reason) => { if (!cancelled) setError(reason instanceof Error ? reason.message : 'Não foi possível criar o link VIP.'); });
+    return () => { cancelled = true; };
+  }, [slug]);
+  const vipPath = vipUrl ? new URL(vipUrl).pathname + new URL(vipUrl).search : '#';
 
   const handleCopy = async () => {
     try {
@@ -53,16 +65,18 @@ export function VipShopLinkCard({ slug, whatsappMessage }: VipShopLinkCardProps)
         </span>
       </div>
 
+      {error && <p role="alert" className="mb-3 text-xs text-red-400">{error}</p>}
+
       <div className="mb-4 flex items-center gap-2 rounded-lg border border-couro-600/30 bg-chumbo-950 px-3 py-2.5">
-        <a
+        {vipUrl ? <a
           href={vipPath}
           target="_blank"
           rel="noopener noreferrer"
           className="min-w-0 flex-1 truncate text-xs text-couro-300 underline-offset-2 hover:underline"
         >
           {vipUrl}
-        </a>
-        <a
+        </a> : <span className="min-w-0 flex-1 truncate text-xs text-zinc-500">{error ? 'Link indisponível' : 'Gerando link seguro…'}</span>}
+        {vipUrl && <a
           href={vipPath}
           target="_blank"
           rel="noopener noreferrer"
@@ -70,11 +84,11 @@ export function VipShopLinkCard({ slug, whatsappMessage }: VipShopLinkCardProps)
           className="shrink-0 text-couro-400 transition-colors hover:text-couro-300"
         >
           <ExternalLink className="h-3.5 w-3.5" />
-        </a>
+        </a>}
       </div>
 
       <div className="flex items-center gap-2">
-        <button
+        <button disabled={!vipUrl}
           onClick={handleCopy}
           className={cn(
             'flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2.5 text-sm font-semibold transition-colors',
@@ -95,7 +109,7 @@ export function VipShopLinkCard({ slug, whatsappMessage }: VipShopLinkCardProps)
             </>
           )}
         </button>
-        <button
+        <button disabled={!vipUrl}
           onClick={handleShareWhatsApp}
           className="flex items-center justify-center gap-1.5 rounded-lg bg-[#25D366] px-4 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
         >

@@ -22,9 +22,8 @@ function parseBookingLink(value: string): { slug: string; query: string } | null
       if (!match) return null;
       slug = match[1];
       const allowedQuery = new URLSearchParams();
-      const vip = parsed.searchParams.get('vip');
-      if (vip && /^[a-z0-9-]{1,80}$/i.test(vip)) allowedQuery.set('vip', vip);
-      if (parsed.searchParams.get('access') === 'vip') allowedQuery.set('access', 'vip');
+      const accessToken = parsed.searchParams.get('access_token');
+      if (accessToken && /^[A-Za-z0-9_-]{43}$/.test(accessToken)) allowedQuery.set('access_token', accessToken);
       search = allowedQuery.toString();
     } catch {
       return null;
