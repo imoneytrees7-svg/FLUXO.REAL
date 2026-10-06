@@ -45,11 +45,14 @@ const SHOP_DIRECTORY: Record<string, ShopInfo> = {
 };
 
 export function buildVipPath(slug: string, professionalId: string): string {
-  return `/agendar/${slug}?vip=${professionalId}`;
+  // VIP URLs must be issued by /api/booking/vip-link; a client-generated URL
+  // must never grant privileged booking access.
+  void professionalId;
+  return buildPublicPath(slug);
 }
 
 export function buildVipShopPath(slug: string): string {
-  return `/agendar/${slug}?access=vip`;
+  return buildPublicPath(slug);
 }
 
 export function buildPublicPath(slug: string): string {
@@ -65,25 +68,15 @@ export function parseBookingParams(
   searchParams: URLSearchParams,
   slug: string,
 ): ParsedBookingParams {
-  const vipRaw = searchParams.get('vip');
-  const accessRaw = searchParams.get('access');
-
-  if (vipRaw && barberExists(vipRaw)) {
-    return { accessType: 'vip', professionalId: vipRaw, slug };
-  }
-
-  const accessType: LinkAccessType = accessRaw === 'vip' ? 'vip' : 'public';
+  const token = searchParams.get('access_token');
+  const accessType: LinkAccessType = token && /^[A-Za-z0-9_-]{43}$/.test(token) ? 'vip' : 'public';
   const profRaw = searchParams.get('prof');
   const professionalId =
     profRaw && barberExists(profRaw)
       ? profRaw
       : null;
 
-  if (accessType === 'vip' && professionalId) {
-    return { accessType: 'vip', professionalId, slug };
-  }
-
-  return { accessType: 'public', professionalId: null, slug };
+  return { accessType, professionalId: accessType === 'vip' ? professionalId : null, slug };
 }
 
 export function buildVipLink(slug: string, professionalId: string): string {

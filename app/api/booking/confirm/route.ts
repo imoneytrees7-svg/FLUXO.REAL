@@ -8,6 +8,7 @@ import {
 import { shopEntitlements } from '@/lib/booking-entitlements';
 import { consumeRequestLimit, rateLimitedResponse } from '@/lib/api-rate-limit';
 import { readLimitedJson } from '@/lib/request-body';
+import { resolveVipBookingAccess } from '@/lib/vip-booking-access';
 
 export const runtime = 'nodejs';
 
@@ -54,7 +55,11 @@ export async function POST(request: NextRequest) {
     if (shopError) throw shopError;
     if (!shop) return NextResponse.json({ error: 'Barbearia não encontrada.' }, { status: 404 });
     const access = await shopEntitlements(shopId);
-    if (!access.bookable || (input.isVip === true && !access.vip)) {
+    const vipAccess = input.accessToken === undefined ? null : await resolveVipBookingAccess(input.accessToken, shopId);
+    if ((input.accessToken !== undefined && !vipAccess) || (input.isVip === true && !vipAccess)) {
+      return NextResponse.json({ error: 'Link VIP inválido ou expirado.' }, { status: 403 });
+    }
+    if (!access.bookable || (vipAccess !== null && !access.vip)) {
       return NextResponse.json({ error: 'Agendamento indisponível para este plano.' }, { status: 403 });
     }
     const { data: service, error: serviceError } = await db.from('services')
@@ -74,8 +79,17 @@ export async function POST(request: NextRequest) {
     const professionals = await publicProfessionals(shopId);
     const preferred = typeof input.professionalId === 'string' ? input.professionalId : null;
     if (preferred && !isUuid(preferred)) return NextResponse.json({ error: 'Profissional inválido.' }, { status: 400 });
-    const allowed = input.isVip === true ? professionals : professionals.filter((p) => !p.only_fixed_clients);
+    const allowed = vipAccess
+      ? professionals.filter((professional) => !vipAccess.professionalId || professional.id === vipAccess.professionalId)
+      : professionals.filter((professional) => !professional.only_fixed_clients);
     const candidates = preferred ? allowed.filter((p) => p.id === preferred) : allowed;
+    if (vipAccess?.professionalId && preferred && preferred !== vipAccess.professionalId) {
+      return NextResponse.json({ error: 'Este link VIP é válido para outro profissional.' }, { status: 403 });
+    }
+    if (vipAccess?.professionalId && !preferred) {
+      const target = allowed.find((professional) => professional.id === vipAccess.professionalId);
+      if (target) candidates.splice(0, candidates.length, target);
+    }
     const free = candidates.filter((p) => isBusinessTime(p, dateIso, time, service.duration_minutes));
     if (!free.length) return NextResponse.json({ error: 'Não há profissional disponível neste horário.' }, { status: 409 });
     const busy = await busyForProfessionals(shopId, free, dateIso, dateIso);
@@ -100,7 +114,7 @@ export async function POST(request: NextRequest) {
         payment_method: 'local',
         commission_pct: service.commission_pct,
         commission_amount: Math.round(Number(service.price) * service.commission_pct) / 100,
-        is_vip: Boolean(input.isVip),
+        is_vip: vipAccess !== null,
       }).select('id').single();
       if (error) {
         if (error.code === '23P01') continue;

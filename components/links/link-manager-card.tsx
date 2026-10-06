@@ -1,9 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { Copy, Check, Share2, Lock, Unlock, User, Globe, Pencil, ExternalLink } from 'lucide-react';
-import { buildVipLink, buildPublicLink, buildVipPath, buildPublicPath } from '@/lib/link-service';
+import { buildPublicLink, buildPublicPath } from '@/lib/link-service';
 import type { BookingBarber } from '@/lib/booking-types';
 
 type LinkManagerCardProps = {
@@ -24,7 +24,23 @@ export function LinkManagerCard({
   const [copied, setCopied] = useState(false);
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState(barber.name);
+  const [vipUrl, setVipUrl] = useState('');
+  const [vipError, setVipError] = useState('');
   const isLocked = barber.onlyFixedClients;
+
+  useEffect(() => {
+    if (!isLocked) { setVipUrl(''); setVipError(''); return; }
+    let cancelled = false;
+    void fetch('/api/booking/vip-link', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ professionalId: barber.id }),
+    }).then(async (response) => {
+      const result = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(result?.error || 'Não foi possível carregar o link VIP.');
+      if (!cancelled) setVipUrl(result.url);
+    }).catch((error) => { if (!cancelled) setVipError(error instanceof Error ? error.message : 'Não foi possível carregar o link VIP.'); });
+    return () => { cancelled = true; };
+  }, [barber.id, isLocked]);
 
   const handleSaveName = () => {
     if (nameDraft.trim()) {
@@ -50,8 +66,7 @@ export function LinkManagerCard({
     window.open(`https://wa.me/?text=${encoded}`, '_blank');
   };
 
-  const vipUrl = buildVipLink(slug, barber.id);
-  const vipPath = buildVipPath(slug, barber.id);
+  const vipPath = vipUrl ? new URL(vipUrl).pathname + new URL(vipUrl).search : '#';
 
   return (
     <div
@@ -164,16 +179,17 @@ export function LinkManagerCard({
       {/* VIP link reveal (only when locked) */}
       {isLocked && (
         <div className="animate-fade-in-up space-y-3">
+          {vipError && <p role="alert" className="text-xs text-red-400">{vipError}</p>}
           <div className="flex items-center gap-2 rounded-lg border border-couro-600/30 bg-couro-600/5 px-3 py-2.5">
-            <a
+            {vipUrl ? <a
               href={vipPath}
               target="_blank"
               rel="noopener noreferrer"
               className="min-w-0 flex-1 truncate text-xs text-couro-300 underline-offset-2 hover:underline"
             >
               {vipUrl}
-            </a>
-            <a
+            </a> : <span className="min-w-0 flex-1 truncate text-xs text-zinc-500">{vipError ? 'Link indisponível' : 'Gerando link seguro…'}</span>}
+            {vipUrl && <a
               href={vipPath}
               target="_blank"
               rel="noopener noreferrer"
@@ -181,7 +197,7 @@ export function LinkManagerCard({
               className="shrink-0 text-couro-400 transition-colors hover:text-couro-300"
             >
               <ExternalLink className="h-3.5 w-3.5" />
-            </a>
+            </a>}
           </div>
           <div className="flex items-center gap-2">
             <a
@@ -194,6 +210,7 @@ export function LinkManagerCard({
               Testar
             </a>
             <button
+              disabled={!vipUrl}
               onClick={() => handleCopy(vipUrl)}
               className={cn(
                 'flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2.5 text-sm font-semibold transition-colors',
@@ -214,7 +231,7 @@ export function LinkManagerCard({
                 </>
               )}
             </button>
-            <button
+            <button disabled={!vipUrl}
               onClick={() => handleShareWhatsApp(vipUrl)}
               className="flex items-center justify-center gap-1.5 rounded-lg bg-[#25D366] px-4 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
             >

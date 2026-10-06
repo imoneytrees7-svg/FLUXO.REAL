@@ -12,11 +12,10 @@ export class RateLimitUnavailableError extends Error {
 }
 
 function clientIp(request: NextRequest): string {
-  // Vercel supplies the proxy chain. Trust the first address provided by the
-  // platform; never persist or log it, only use it as HMAC input.
-  const forwarded = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
+  // x-forwarded-for is client-influenced on some proxy paths. Prefer the
+  // platform-populated single-address header and never persist or log the IP.
   const realIp = request.headers.get('x-real-ip')?.trim();
-  const ip = forwarded || realIp;
+  const ip = realIp;
   if (ip) return ip.slice(0, 64);
   if (process.env.NODE_ENV !== 'production') return '127.0.0.1';
   throw new RateLimitUnavailableError();

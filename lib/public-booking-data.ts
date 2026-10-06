@@ -19,6 +19,8 @@ export type PublicBookingData = {
   shop: PublicShop;
   professionals: import('@/lib/barber-types').Barber[];
   services: import('@/lib/services-data').Service[];
+  vipAccess?: boolean;
+  vipProfessionalId?: string | null;
 };
 
 export function toBookingBarber(barber: PublicBookingData['professionals'][number]): BookingBarber {

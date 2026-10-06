@@ -3,6 +3,8 @@ import { calendarDatabase } from '@/lib/calendar-server';
 import { consumeRequestLimit, rateLimitedResponse } from '@/lib/api-rate-limit';
 import { defaultWeekSchedule, initialsFromName, type Barber } from '@/lib/barber-types';
 import type { Service } from '@/lib/services-data';
+import { resolveVipBookingAccess } from '@/lib/vip-booking-access';
+import { shopEntitlements } from '@/lib/booking-entitlements';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -58,6 +60,7 @@ function publicSchedule(value: unknown): Barber['schedule'] {
 
 export async function GET(request: NextRequest) {
   const slug = request.nextUrl.searchParams.get('slug')?.trim().toLowerCase() ?? '';
+  const vipToken = request.nextUrl.searchParams.get('access_token');
   if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(slug)) {
     return NextResponse.json({ error: 'Link inválido.' }, { status: 400 });
   }
@@ -74,6 +77,12 @@ export async function GET(request: NextRequest) {
     if (shopError) throw shopError;
     if (!shop) return NextResponse.json({ error: 'Empresa não encontrada.' }, { status: 404 });
 
+    const vipAccess = vipToken ? await resolveVipBookingAccess(vipToken, shop.id) : null;
+    if (vipToken && !vipAccess) return NextResponse.json({ error: 'Link VIP inválido ou expirado.' }, { status: 403 });
+    if (vipAccess && !(await shopEntitlements(shop.id)).vip) {
+      return NextResponse.json({ error: 'Acesso VIP indisponível.' }, { status: 403 });
+    }
+
     const [{ data: professionals, error: professionalError }, { data: services, error: serviceError }] = await Promise.all([
       db.from('professionals')
         .select('id,name,specialty,photo_url,only_fixed_clients,schedule')
@@ -85,7 +94,11 @@ export async function GET(request: NextRequest) {
     if (professionalError) throw professionalError;
     if (serviceError) throw serviceError;
 
-    const safeProfessionals: Barber[] = (professionals ?? []).map((row) => ({
+    const eligibleProfessionals = (professionals ?? []).filter((row) => {
+      if (!vipAccess) return !row.only_fixed_clients;
+      return vipAccess.professionalId === null || row.id === vipAccess.professionalId;
+    });
+    const safeProfessionals: Barber[] = eligibleProfessionals.map((row) => ({
       id: row.id,
       name: row.name,
       specialty: row.specialty,
@@ -126,6 +139,8 @@ export async function GET(request: NextRequest) {
       },
       professionals: safeProfessionals,
       services: safeServices,
+      vipAccess: Boolean(vipAccess),
+      vipProfessionalId: vipAccess?.professionalId ?? null,
     }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {
     console.error('[booking] public shop data:', error instanceof Error ? error.message : 'unknown error');

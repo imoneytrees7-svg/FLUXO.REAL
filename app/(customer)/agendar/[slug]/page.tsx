@@ -18,11 +18,13 @@ type LoadState = {
   shop: PublicBookingData['shop'] | null;
   professionals: Barber[];
   services: Service[];
+  vipAccess?: boolean;
+  vipProfessionalId?: string | null;
   notFound: boolean;
   unavailable: boolean;
 };
 
-function usePublicBookingData(slug: string): LoadState {
+function usePublicBookingData(slug: string, vipToken: string | null): LoadState {
   const [state, setState] = useState<LoadState>({
     loading: true,
     shop: null,
@@ -36,7 +38,9 @@ function usePublicBookingData(slug: string): LoadState {
     let cancelled = false;
     (async () => {
       try {
-        const response = await fetch(`/api/booking/shop?slug=${encodeURIComponent(slug)}`, { cache: 'no-store' });
+        const query = new URLSearchParams({ slug });
+        if (vipToken) query.set('access_token', vipToken);
+        const response = await fetch(`/api/booking/shop?${query}`, { cache: 'no-store' });
         if (cancelled) return;
         if (response.status === 404) {
           setState({ loading: false, shop: null, professionals: [], services: [], notFound: true, unavailable: false });
@@ -50,7 +54,7 @@ function usePublicBookingData(slug: string): LoadState {
       }
     })();
     return () => { cancelled = true; };
-  }, [slug]);
+  }, [slug, vipToken]);
 
   return state;
 }
@@ -59,10 +63,10 @@ function BookingPageContent({ slug }: { slug: string }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [signedIn, setSignedIn] = useState(false);
-  const data = usePublicBookingData(slug);
-  const vipId = searchParams?.get('vip');
-  const publicVipBarber = data.professionals.find((barber) => barber.id === vipId);
-  const isVipAccess = Boolean(publicVipBarber) || searchParams?.get('access') === 'vip';
+  const vipToken = searchParams?.get('access_token') ?? null;
+  const data = usePublicBookingData(slug, vipToken);
+  const publicVipBarber = data.professionals.find((barber) => barber.id === data.vipProfessionalId);
+  const isVipAccess = data.vipAccess === true;
 
   useEffect(() => {
     let active = true;
@@ -78,23 +82,12 @@ function BookingPageContent({ slug }: { slug: string }) {
     router.refresh();
   };
 
-  // Resolve every public resource from the company in the URL.
-  const visibleBarbers: BookingBarber[] = useMemo(() => {
-    const fromDb = data.professionals.map(toBookingBarber);
-    if (isVipAccess) {
-      // VIP sees everyone, including locked professionals.
-      return fromDb;
-    }
-    // Universal link: only show professionals whose agenda is NOT locked
-    // (onlyFixedClients = false).
-    return fromDb.filter((b) => !b.onlyFixedClients);
-  }, [data.professionals, isVipAccess]);
-
-  const lockedBarbers: BookingBarber[] = useMemo(() => {
-    const fromDb = data.professionals.map(toBookingBarber);
-    if (isVipAccess) return [];
-    return fromDb.filter((b) => b.onlyFixedClients);
-  }, [data.professionals, isVipAccess]);
+  // The API returns only professionals allowed by the verified capability token.
+  const visibleBarbers: BookingBarber[] = useMemo(
+    () => data.professionals.map(toBookingBarber),
+    [data.professionals],
+  );
+  const lockedBarbers: BookingBarber[] = [];
 
   if (data.loading) {
     return (
@@ -141,6 +134,7 @@ function BookingPageContent({ slug }: { slug: string }) {
       shopName={data.shop.name}
       shopTagline={data.shop.tagline}
       isVipAccess={isVipAccess}
+      vipAccessToken={isVipAccess ? vipToken ?? undefined : undefined}
       preselectedBarber={publicVipBarber ? toBookingBarber(publicVipBarber) : null}
       visibleBarbers={visibleBarbers}
       lockedBarbers={lockedBarbers}

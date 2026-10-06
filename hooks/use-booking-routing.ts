@@ -42,6 +42,7 @@ export function useSlotAvailability(
   publicShopId?: string,
   publicBarbers?: Barber[],
   serviceDuration = 30,
+  vipAccessToken?: string,
 ): { daySlots: DaySlot[]; loading: boolean; error: boolean } {
   const store = getBookingStore();
   const [version, setVersion] = useState(0);
@@ -86,6 +87,7 @@ export function useSlotAvailability(
     const query = new URLSearchParams({
       shopId: publicShopId, from: daySlots[0].dateIso, to: daySlots[daySlots.length - 1].dateIso,
     });
+    if (vipAccessToken) query.set('access_token', vipAccessToken);
     fetch(`/api/booking/availability?${query}`, { cache: 'no-store' })
       .then(async (response) => {
         if (!response.ok) throw new Error('Não foi possível carregar os horários.');
@@ -95,7 +97,7 @@ export function useSlotAvailability(
       .catch(() => { if (!cancelled) setError(true); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [publicShopId, daySlots]);
+  }, [publicShopId, daySlots, vipAccessToken]);
 
   const merged = useMemo(() => {
     void version;
