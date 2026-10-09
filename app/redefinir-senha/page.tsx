@@ -154,7 +154,7 @@ export default function RedefinirSenhaPage() {
             {step === 'request' && 'Informe seu e-mail para receber um código de verificação.'}
             {step === 'code' && <>Digite o código de seis dígitos enviado para <strong className="font-medium text-zinc-300">{email}</strong>.</>}
             {step === 'password' && 'O código foi validado. Escolha uma senha segura para sua conta.'}
-            {step === 'success' && 'Sua senha foi alterada. Entre novamente com a nova senha; sessões abertas poderão levar alguns minutos para expirar.'}
+            {step === 'success' && 'Senha alterada. As sessões anteriores são encerradas pelo Auth; tokens de acesso já emitidos podem continuar válidos até o vencimento. Entre novamente com a nova senha.'}
           </p>
         </header>
 
