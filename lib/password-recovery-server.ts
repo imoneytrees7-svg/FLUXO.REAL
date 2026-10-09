@@ -99,7 +99,7 @@ function recoveryEmailHtml(code: string) {
             <img src="${heroImage}" width="600" alt="Interior acolhedor de uma barbearia contemporânea" style="display:block;width:100%;max-width:600px;height:auto;border:0;outline:none;text-decoration:none;">
           </td></tr>
           <tr><td style="padding:24px 32px 0;background:#181512;">
-            <div style="font-size:22px;line-height:28px;font-weight:800;letter-spacing:-.5px;color:#ffffff;">Flu✂o <span style="color:#e8ad52;">Real</span></div>
+            <div style="font-family:Georgia,'Times New Roman',serif;font-size:23px;line-height:30px;font-weight:700;letter-spacing:-.4px;color:#ffffff;"><span style="color:#ffffff;">Flu</span><span style="font-family:Arial,Helvetica,sans-serif;font-size:18px;color:#e8ad52;">&#x2702;&#xfe0e;</span><span style="color:#ffffff;">o </span><span style="color:#e8ad52;">Real</span></div>
             <div style="padding-top:9px;font-size:10px;line-height:16px;font-weight:bold;letter-spacing:2px;color:#d2a15b;">SEGURANÇA DA SUA CONTA</div>
           </td></tr>
           <tr><td style="padding:18px 32px 0;background:#181512;">
