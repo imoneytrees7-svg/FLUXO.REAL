@@ -32,7 +32,20 @@ export async function POST(request: Request) {
       p_reset_token_hash: recoveryDigest(`reset:${emailHash}`, parsed.data.resetToken),
     });
     if (consumeError) throw consumeError;
-    if (!userId) return NextResponse.json({ message: 'A validação expirou. Solicite um novo código.' }, { status: 400 });
+    if (!userId) return NextResponse.json({ message: 'A validação expirou ou a conta não está confirmada. Confirme o e-mail e solicite um novo código.' }, { status: 400 });
+
+    // Recheck the same confirmed account and address before changing credentials.
+    const { data: userResult, error: userLookupError } = await admin.auth.admin.getUserById(userId);
+    const account = userResult.user;
+    if (
+      userLookupError
+      || !account
+      || !account.email_confirmed_at
+      || normalizeRecoveryEmail(account.email ?? '') !== email
+    ) {
+      console.error('[password-recovery] Conta não elegível para redefinição:', userLookupError?.code ?? 'not_confirmed_or_mismatch');
+      return NextResponse.json({ message: 'Não foi possível validar a conta. Confirme o e-mail e solicite um novo código.' }, { status: 400 });
+    }
 
     const { error: updateError } = await admin.auth.admin.updateUserById(userId, { password: parsed.data.password });
     if (updateError) {
