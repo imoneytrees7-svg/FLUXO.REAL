@@ -42,6 +42,10 @@ AS $$
   FROM auth.users AS u
   WHERE pg_catalog.lower(u.email) = pg_catalog.lower(pg_catalog.btrim(p_email))
     AND u.deleted_at IS NULL
+    AND COALESCE(
+      NULLIF(pg_catalog.current_setting('request.jwt.claims', true), '')::jsonb ->> 'role',
+      ''
+    ) = 'service_role'
   LIMIT 1;
 $$;
 
@@ -58,6 +62,13 @@ AS $$
 DECLARE
   v_count integer;
 BEGIN
+  IF COALESCE(
+    NULLIF(pg_catalog.current_setting('request.jwt.claims', true), '')::jsonb ->> 'role',
+    ''
+  ) <> 'service_role' THEN
+    RAISE EXCEPTION 'Forbidden' USING ERRCODE = '42501';
+  END IF;
+
   PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_scope || ':' || p_subject_hash, 0));
   SELECT pg_catalog.count(*) INTO v_count
     FROM public.password_recovery_request_events
@@ -86,6 +97,13 @@ AS $$
 DECLARE
   v_cooldown timestamptz;
 BEGIN
+  IF COALESCE(
+    NULLIF(pg_catalog.current_setting('request.jwt.claims', true), '')::jsonb ->> 'role',
+    ''
+  ) <> 'service_role' THEN
+    RAISE EXCEPTION 'Forbidden' USING ERRCODE = '42501';
+  END IF;
+
   SELECT cooldown_until INTO v_cooldown
     FROM public.password_recovery_challenges
    WHERE email_hash = p_email_hash;
@@ -124,6 +142,13 @@ DECLARE
   v_challenge public.password_recovery_challenges%ROWTYPE;
   v_attempts integer;
 BEGIN
+  IF COALESCE(
+    NULLIF(pg_catalog.current_setting('request.jwt.claims', true), '')::jsonb ->> 'role',
+    ''
+  ) <> 'service_role' THEN
+    RAISE EXCEPTION 'Forbidden' USING ERRCODE = '42501';
+  END IF;
+
   SELECT * INTO v_challenge
     FROM public.password_recovery_challenges
    WHERE email_hash = p_email_hash
@@ -182,6 +207,13 @@ AS $$
 DECLARE
   v_user_id uuid;
 BEGIN
+  IF COALESCE(
+    NULLIF(pg_catalog.current_setting('request.jwt.claims', true), '')::jsonb ->> 'role',
+    ''
+  ) <> 'service_role' THEN
+    RAISE EXCEPTION 'Forbidden' USING ERRCODE = '42501';
+  END IF;
+
   SELECT user_id INTO v_user_id
     FROM public.password_recovery_challenges
    WHERE email_hash = p_email_hash
