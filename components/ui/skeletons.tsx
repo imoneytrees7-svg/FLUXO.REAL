@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils';
 export function Skeleton({ className }: { className?: string }) {
   return (
     <div
-      className={cn('animate-pulse rounded-lg bg-zinc-200/80', className)}
+      className={cn('animate-pulse rounded-lg bg-chumbo-700/70', className)}
       aria-hidden
     />
   );
@@ -17,7 +17,7 @@ export function SkeletonText({ lines = 3, className }: { lines?: number; classNa
       {Array.from({ length: lines }).map((_, i) => (
         <div
           key={i}
-          className={cn('h-3 rounded bg-zinc-200/80', i === lines - 1 && 'w-2/3')}
+          className={cn('h-3 rounded bg-chumbo-700/70', i === lines - 1 && 'w-2/3')}
         />
       ))}
     </div>
@@ -26,7 +26,7 @@ export function SkeletonText({ lines = 3, className }: { lines?: number; classNa
 
 export function MetricCardSkeleton() {
   return (
-    <div className="rounded-2xl border border-zinc-100 bg-white p-5 shadow-card" aria-hidden>
+    <div className="rounded-2xl border border-chumbo-700 bg-chumbo-800 p-5 shadow-card" aria-hidden>
       <div className="flex items-start justify-between">
         <div className="space-y-2">
           <Skeleton className="h-3 w-24" />
