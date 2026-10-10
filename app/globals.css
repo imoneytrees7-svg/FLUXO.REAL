@@ -81,3 +81,41 @@
 .dashboard-brand-theme [class*="bg-chumbo-700"] {
   background-color: rgb(var(--dashboard-bg-700-rgb) / var(--tw-bg-opacity, 1)) !important;
 }
+
+
+/* Keep the authenticated dashboard coherent with each business's palette. */
+.dashboard-brand-theme [class~="text-white"],
+.dashboard-brand-theme [class~="text-zinc-100"],
+.dashboard-brand-theme [class~="text-zinc-200"],
+.dashboard-brand-theme [class~="text-chumbo-900"],
+.dashboard-brand-theme [class~="text-zinc-900"] {
+  color: var(--dashboard-fg, #f5f5f4) !important;
+}
+.dashboard-brand-theme [class~="text-zinc-400"],
+.dashboard-brand-theme [class~="text-zinc-500"] {
+  color: var(--dashboard-muted, #a8a29e) !important;
+}
+.dashboard-brand-theme :is(.rounded-2xl, .rounded-xl).bg-white {
+  background-color: rgb(var(--dashboard-bg-800-rgb, 41 37 36)) !important;
+  border-color: rgb(var(--dashboard-bg-700-rgb, 68 64 60)) !important;
+  color: var(--dashboard-fg, #f5f5f4) !important;
+}
+.dashboard-brand-theme [class~="border-zinc-200"],
+.dashboard-brand-theme [class~="border-zinc-100"] {
+  border-color: rgb(var(--dashboard-bg-700-rgb, 68 64 60)) !important;
+}
+.dashboard-brand-theme [class~="bg-zinc-50"] {
+  background-color: rgb(var(--dashboard-bg-900-rgb, 28 25 23)) !important;
+}
+.dashboard-brand-theme :is(.bg-couro-500, .bg-couro-600, .bg-couro-700) {
+  color: var(--couro-on, #1c1917) !important;
+}
+.dashboard-brand-theme :is(.bg-couro-500, .bg-couro-600, .bg-couro-700) [class~="text-white"] {
+  color: var(--couro-on, #1c1917) !important;
+}
+.dashboard-brand-theme main button.group:has(> img) [class~="text-white"] {
+  color: #ffffff !important;
+}
+.dashboard-brand-theme main button.group:has(> img) [class~="text-zinc-400"] {
+  color: #e7e5e4 !important;
+}
