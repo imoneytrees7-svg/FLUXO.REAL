@@ -332,6 +332,9 @@ export function ClientBookingFlow({
         <style>{`
           .brand-surface { background-color: var(--brand) !important; color: var(--brand-on) !important; }
           .brand-surface:hover { background-color: var(--brand-dark) !important; }
+        .brand-hover-text:hover { color: var(--brand-light) !important; }
+        .brand-border-on-hover:hover { border-color: var(--brand) !important; color: var(--brand-light) !important; }
+        .group:hover .brand-text-on-parent-hover { color: var(--brand-light) !important; }
         `}</style>
         <div className="w-full max-w-md text-center animate-fade-in-up">
           <div className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-full bg-emerald-500/15">
@@ -478,14 +481,13 @@ export function ClientBookingFlow({
         )}
 
         {/* Step indicator */}
-        {step !== 'service' && (
-          <div className="mb-6 flex items-center gap-2">
+        <div className="mb-6 flex items-center gap-2" role="list" aria-label="Etapas do agendamento">
             {steps.map((s, i) => {
               const Icon = s.icon;
               const isActive = s.id === step;
               const isDone = i < currentStepIdx;
               return (
-                <div key={s.id} className="flex items-center gap-2 flex-1">
+                <div key={s.id} className="flex min-w-0 flex-1 items-center gap-2" role="listitem" aria-current={isActive ? 'step' : undefined}>
                   <div
                     className={cn(
                       'flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors',
@@ -498,7 +500,7 @@ export function ClientBookingFlow({
                   >
                     {isDone ? <Check className="h-4 w-4" strokeWidth={2.5} /> : <Icon className="h-4 w-4" strokeWidth={1.75} />}
                   </div>
-                  <span className={cn('text-xs font-medium hidden sm:inline', isActive ? 'brand-text' : 'text-zinc-500')}>
+                  <span className={cn('truncate text-[11px] font-medium sm:text-xs', isActive ? 'brand-text' : 'text-zinc-500')}>
                     {s.label}
                   </span>
                   {i < steps.length - 1 && (
@@ -508,7 +510,6 @@ export function ClientBookingFlow({
               );
             })}
           </div>
-        )}
 
         {/* Step 1: Service selection */}
         {step === 'service' && (
@@ -527,8 +528,9 @@ export function ClientBookingFlow({
                 <button
                   key={svc.id}
                   onClick={() => setSelectedServiceIdx(idx)}
+                  aria-pressed={selectedServiceIdx === idx}
                   className={cn(
-                    'group relative aspect-[4/5] overflow-hidden rounded-xl bg-chumbo-800 transition-all duration-300',
+                    'group relative aspect-[4/5] overflow-hidden rounded-xl bg-chumbo-800 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-couro-300 focus-visible:ring-offset-2 focus-visible:ring-offset-chumbo-950',
                     selectedServiceIdx === idx
                       ? 'brand-ring ring-offset-2 ring-offset-chumbo-950'
                       : 'hover:ring-1'
@@ -634,7 +636,7 @@ export function ClientBookingFlow({
           <div className="animate-fade-in-up">
             <button
               onClick={handleBack}
-              className="mb-4 flex items-center gap-1 text-sm text-zinc-400 transition-colors hover:brand-text"
+              className="mb-4 flex items-center gap-1 text-sm text-zinc-400 transition-colors brand-hover-text"
             >
               <ChevronLeft className="h-4 w-4" />
               Voltar
@@ -827,7 +829,7 @@ export function ClientBookingFlow({
                             ? 'cursor-not-allowed bg-chumbo-800 text-zinc-700 line-through'
                             : selectedTime === slot.time
                               ? 'brand-surface'
-                              : 'border border-chumbo-700 bg-chumbo-900 text-zinc-300 hover:brand-border hover:brand-text'
+                              : 'border border-chumbo-700 bg-chumbo-900 text-zinc-300 hover:brand-border brand-hover-text'
                         )}
                       >
                         {slot.time}
@@ -856,7 +858,7 @@ export function ClientBookingFlow({
           <div className="animate-fade-in-up">
             <button
               onClick={handleBack}
-              className="mb-4 flex items-center gap-1 text-sm text-zinc-400 transition-colors hover:brand-text"
+              className="mb-4 flex items-center gap-1 text-sm text-zinc-400 transition-colors brand-hover-text"
             >
               <ChevronLeft className="h-4 w-4" />
               Voltar
@@ -929,7 +931,7 @@ export function ClientBookingFlow({
                     className="group flex items-start gap-2"
                   >
                     <MapPin className="mt-0.5 h-4 w-4 shrink-0 brand-text" strokeWidth={1.75} />
-                    <span className="text-xs text-zinc-400 transition-colors group-hover:brand-text">
+                    <span className="text-xs text-zinc-400 transition-colors group-brand-hover-text">
                       {settings.address}
                     </span>
                   </a>

@@ -47,23 +47,23 @@ const statusConfig: Record<
 > = {
   concluido: {
     label: 'Concluído',
-    className: 'bg-emerald-50 text-emerald-600',
+    className: 'bg-emerald-500/15 text-emerald-300',
   },
   'em-andamento': {
     label: 'Em andamento',
-    className: 'bg-couro-600/10 text-couro-700',
+    className: 'bg-couro-500/15 text-couro-300',
   },
   confirmado: {
     label: 'Confirmado',
-    className: 'bg-couro-600/10 text-couro-700',
+    className: 'bg-couro-500/15 text-couro-300',
   },
   agendado: {
     label: 'Agendado',
-    className: 'bg-blue-50 text-blue-600',
+    className: 'bg-sky-500/15 text-sky-300',
   },
   cancelado: {
     label: 'Cancelado',
-    className: 'bg-red-50 text-red-600',
+    className: 'bg-red-500/15 text-red-300',
   },
 };
 
@@ -73,13 +73,13 @@ export function RecentAppointments({ appointments }: RecentAppointmentsProps) {
   const display = appointments.slice(0, 6);
 
   return (
-    <div className="rounded-2xl bg-white p-5 shadow-card animate-fade-in-up">
+    <div className="rounded-2xl border border-chumbo-700 bg-chumbo-800 p-5 shadow-card animate-fade-in-up">
       <div className="mb-4 flex items-center justify-between">
         <div>
-          <h3 className="font-display text-xl font-700 text-chumbo-900">
+          <h3 className="font-display text-xl font-bold text-white">
             Próximos Clientes
           </h3>
-          <p className="text-sm text-zinc-500">Agendamentos confirmados de hoje</p>
+          <p className="text-sm text-zinc-400">Agendamentos previstos para hoje</p>
         </div>
         <span className="rounded-md bg-chumbo-900 px-2 py-1 text-xs font-semibold text-couro-300 tnum">
           {display.length}
@@ -98,7 +98,7 @@ export function RecentAppointments({ appointments }: RecentAppointmentsProps) {
           return (
             <div
               key={apt.id}
-              className="relative flex items-center gap-3 rounded-lg px-3 py-3 transition-colors hover:bg-zinc-50"
+              className="relative flex items-center gap-3 rounded-xl px-3 py-3 transition-colors hover:bg-chumbo-700/60"
             >
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-chumbo-900 text-sm font-semibold text-couro-300">
                 {apt.client
@@ -108,20 +108,21 @@ export function RecentAppointments({ appointments }: RecentAppointmentsProps) {
                   .join('')}
               </div>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold text-chumbo-900">
+                <p className="truncate text-sm font-semibold text-zinc-100">
                   {apt.client}
                   {apt.isVip && (
-                    <span className="ml-1.5 inline-flex items-center rounded bg-couro-600/10 px-1 py-0.5 text-[9px] font-bold text-couro-700 align-middle">
+                    <span className="ml-1.5 inline-flex items-center rounded bg-couro-500/15 px-1 py-0.5 text-[9px] font-bold text-couro-300 align-middle">
                       VIP
                     </span>
                   )}
                 </p>
-                <p className="truncate text-xs text-zinc-500">
+                <p className="truncate text-xs text-zinc-400">
                   {apt.service} • {apt.professional}
                 </p>
+                <p className="mt-1 text-xs font-medium text-couro-300 sm:hidden">{apt.time} · R$ {apt.price}</p>
               </div>
               <div className="hidden flex-col items-end sm:flex">
-                <span className="text-sm font-medium text-chumbo-900 tnum">
+                <span className="text-sm font-medium text-zinc-100 tnum">
                   R$ {apt.price}
                 </span>
                 <span className="text-xs text-zinc-400 tnum">{apt.time}</span>
@@ -140,9 +141,9 @@ export function RecentAppointments({ appointments }: RecentAppointmentsProps) {
                   onClick={() => setMenuFor(isOpen ? null : apt.id)}
                   title="Enviar lembrete por WhatsApp"
                   className={cn(
-                    'flex h-9 w-9 items-center justify-center rounded-lg border transition-colors',
+                    'flex h-11 w-11 items-center justify-center rounded-xl border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-couro-300 focus-visible:ring-offset-2 focus-visible:ring-offset-chumbo-800',
                     isOpen
-                      ? 'border-couro-500 bg-couro-600/10 text-couro-700'
+                      ? 'border-couro-500 bg-couro-600/10 text-couro-300'
                       : 'border-emerald-500/40 text-emerald-500 hover:bg-emerald-50',
                   )}
                 >

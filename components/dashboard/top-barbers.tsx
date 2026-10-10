@@ -60,20 +60,20 @@ export function TopBarbers() {
   const hasActivity = rows.some((r) => r.revenue > 0 || r.appointments > 0);
 
   return (
-    <div className="rounded-2xl bg-white p-5 shadow-card animate-fade-in-up">
+    <div className="rounded-2xl border border-chumbo-700 bg-chumbo-800 p-5 shadow-card animate-fade-in-up">
       <div className="mb-4">
-        <h3 className="font-display text-xl font-700 text-chumbo-900">
+        <h3 className="font-display text-xl font-bold text-white">
           Profissionais em Destaque
         </h3>
-        <p className="text-sm text-zinc-500">Faturamento individual — hoje</p>
+        <p className="text-sm text-zinc-400">Movimento da agenda — hoje</p>
       </div>
 
       {barbers !== null && barbers.length === 0 ? (
         <div className="flex flex-col items-center py-10 text-center">
-          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-zinc-100">
+            <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-chumbo-900">
             <Scissors className="h-5 w-5 text-zinc-400" strokeWidth={1.75} />
           </div>
-          <p className="text-sm font-semibold text-chumbo-900">
+          <p className="text-sm font-semibold text-zinc-100">
             Nenhum profissional cadastrado ainda
           </p>
           <p className="mt-1 max-w-[230px] text-xs text-zinc-500">
@@ -89,17 +89,17 @@ export function TopBarbers() {
         </div>
       ) : rows.length === 0 ? (
         <div className="flex flex-col items-center py-10 text-center">
-          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-zinc-100">
+            <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-chumbo-900">
             <Scissors className="h-5 w-5 text-zinc-400" strokeWidth={1.75} />
           </div>
-          <p className="text-sm font-semibold text-chumbo-900">
+          <p className="text-sm font-semibold text-zinc-100">
             Carregando equipe...
           </p>
         </div>
       ) : (
         <div className="space-y-4">
           {!hasActivity && (
-            <p className="rounded-lg bg-zinc-50 px-3 py-2 text-xs text-zinc-500">
+            <p className="rounded-lg bg-chumbo-900 px-3 py-2 text-xs text-zinc-400">
               Nenhum atendimento registrado hoje — os números aparecem conforme a agenda do dia.
             </p>
           )}
@@ -122,14 +122,14 @@ export function TopBarbers() {
               </div>
               <div className="min-w-0 flex-1">
                 <div className="mb-1.5 flex items-center justify-between">
-                  <span className="truncate text-sm font-medium text-chumbo-900">
+                  <span className="truncate text-sm font-medium text-zinc-100">
                     {row.barber.name}
                   </span>
-                  <span className="ml-2 text-sm font-semibold text-chumbo-900 tnum">
+                  <span className="ml-2 text-sm font-semibold text-zinc-100 tnum">
                     R$ {row.revenue.toLocaleString('pt-BR')}
                   </span>
                 </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-100">
+                <div className="h-2 w-full overflow-hidden rounded-full bg-chumbo-900">
                   <div
                     className={cn(
                       'h-full rounded-full transition-all duration-500',

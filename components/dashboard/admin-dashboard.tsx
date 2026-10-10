@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import Link from 'next/link';
 import { AppShell } from '@/components/layout/app-shell';
 import { MetricCard } from '@/components/dashboard/metric-card';
 import { MovementChart } from '@/components/dashboard/movement-chart';
@@ -10,13 +10,15 @@ import { OnboardingWidget } from '@/components/dashboard/onboarding-widget';
 import { useAdminDashboard } from '@/hooks/use-admin-dashboard';
 import { MetricCardSkeleton, ListRowSkeleton } from '@/components/ui/skeletons';
 import { DashboardEmptyState } from '@/components/dashboard/dashboard-empty-state';
-import { notifyInfo } from '@/lib/notify';
 import { USE_MOCK_DATA } from '@/lib/config';
-import { FlaskConical, DollarSign, Receipt, TrendingUp, Users, CalendarDays, ArrowUpRight } from 'lucide-react';
+import { FlaskConical, DollarSign, Receipt, Check, CalendarDays, ArrowRight } from 'lucide-react';
 
 export function AdminDashboard() {
-  const { financials, upcomingAppointments, appointmentsCount, dailyRevenue, avgTicket, profit, loading } = useAdminDashboard();
-  const [period, setPeriod] = useState('Hoje');
+  const { todayAppointments, upcomingAppointments, loading } = useAdminDashboard();
+  const activeToday = todayAppointments.filter((appointment) => appointment.status !== 'cancelado');
+  const expectedValue = activeToday.reduce((total, appointment) => total + appointment.price, 0);
+  const averageBooking = activeToday.length ? expectedValue / activeToday.length : 0;
+  const completedToday = todayAppointments.filter((appointment) => appointment.status === 'concluido').length;
 
   const formatBRL = (v: number) =>
     v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 0, maximumFractionDigits: 0 });
@@ -32,34 +34,21 @@ export function AdminDashboard() {
 
       <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2 text-sm text-zinc-400 mb-1">
+          <div className="mb-1 flex items-center gap-2 text-sm text-zinc-400">
             <CalendarDays className="h-4 w-4" strokeWidth={1.75} />
-            <span>Tempo real — sincronizado</span>
+            <span>{loading ? 'Carregando agenda…' : 'Visão da agenda de hoje'}</span>
           </div>
-          <h1 className="font-display text-3xl font-800 text-white tracking-tight">
-            Dashboard Financeiro
+          <h1 className="font-display text-3xl font-extrabold tracking-tight text-white">
+            Painel da empresa
           </h1>
         </div>
         <div className="flex items-center gap-2">
-          <select
-            value={period}
-            onChange={(e) => setPeriod(e.target.value)}
-            className="rounded-lg border border-chumbo-700 bg-chumbo-800 px-3 py-2 text-sm text-zinc-200 outline-none focus:border-couro-500"
-            aria-label="Período do dashboard"
+          <Link
+            href="/agenda"
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-couro-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-couro-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-couro-300 focus-visible:ring-offset-2 focus-visible:ring-offset-chumbo-900"
           >
-            <option>Hoje</option>
-            <option>Últimos 7 dias</option>
-            <option>Este mês</option>
-          </select>
-          <button
-            onClick={() => {
-              notifyInfo('Relatório em preparação', 'O relatório financeiro completo estará disponível na próxima atualização.');
-            }}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-couro-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-couro-700"
-          >
-            <ArrowUpRight className="h-4 w-4" />
-            Relatório
-          </button>
+            Ver agenda <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
         </div>
       </div>
 
@@ -76,29 +65,29 @@ export function AdminDashboard() {
         ) : (
           <>
             <MetricCard
-              label="Faturamento do Dia"
-              value={formatBRL(dailyRevenue)}
-              delta={{ value: '12,5%', positive: true }}
+              label="Valor previsto na agenda"
+              value={formatBRL(expectedValue)}
+              detail="Soma dos serviços agendados, sem cancelamentos."
               icon={DollarSign}
               accent
             />
             <MetricCard
-              label="Ticket Médio"
-              value={formatBRL(avgTicket)}
-              delta={{ value: '4,2%', positive: true }}
+              label="Ticket médio agendado"
+              value={formatBRL(averageBooking)}
+              detail="Média do valor dos horários ativos de hoje."
               icon={Receipt}
             />
             <MetricCard
-              label="Lucro Líquido"
-              value={formatBRL(profit)}
-              delta={{ value: '8,1%', positive: true }}
-              icon={TrendingUp}
+              label="Agendamentos de hoje"
+              value={String(activeToday.length)}
+              detail="Horários ativos na agenda; cancelados ficam de fora."
+              icon={CalendarDays}
             />
             <MetricCard
-              label="Agendamentos Hoje"
-              value={String(appointmentsCount)}
-              delta={{ value: '3,4%', positive: false }}
-              icon={Users}
+              label="Atendimentos concluídos"
+              value={String(completedToday)}
+              detail="Agendamentos marcados como concluídos hoje."
+              icon={Check}
             />
           </>
         )}
@@ -106,7 +95,7 @@ export function AdminDashboard() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
         <div className="lg:col-span-2">
-          <MovementChart />
+          <MovementChart appointments={todayAppointments} />
         </div>
         <div className="lg:col-span-1">
           <TopBarbers />
@@ -114,7 +103,7 @@ export function AdminDashboard() {
       </div>
 
       {loading ? (
-        <div className="rounded-2xl bg-white p-5 shadow-card">
+        <div className="rounded-2xl border border-chumbo-700 bg-chumbo-800 p-5 shadow-card">
           <ListRowSkeleton count={5} />
         </div>
       ) : upcomingAppointments.length === 0 ? (
@@ -125,3 +114,4 @@ export function AdminDashboard() {
     </AppShell>
   );
 }
+
