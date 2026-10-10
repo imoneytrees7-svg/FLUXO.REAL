@@ -6,7 +6,7 @@ import { Header } from '@/components/layout/header';
 import { BottomNav } from '@/components/layout/bottom-nav';
 import { MobileDrawer } from '@/components/layout/mobile-drawer';
 import { getShopSettings, subscribeShopSettings } from '@/lib/settings-service';
-import { hexToRgb, isValidHex, shade } from '@/lib/color';
+import { hexToRgb, isValidHex, readableOn, shade } from '@/lib/color';
 
 type ThemeStyle = CSSProperties & Record<`--${string}`, string>;
 
@@ -27,6 +27,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     const backgroundTones = background.toLowerCase() === '#1c1917'
       ? { deep: '#0C0A09', base: '#1C1917', raised: '#292524', high: '#44403C' }
       : { deep: shade(background, -55), base: background, raised: shade(background, 14), high: shade(background, 28) };
+    const foreground = readableOn(backgroundTones.raised);
+    const muted = foreground === '#0C0A09' ? '#57534E' : '#A8A29E';
     const deepRgb = hexToRgb(backgroundTones.deep);
     const baseRgb = hexToRgb(backgroundTones.base);
     const raisedRgb = hexToRgb(backgroundTones.raised);
@@ -36,6 +38,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       '--dashboard-bg-900-rgb': `${baseRgb.r} ${baseRgb.g} ${baseRgb.b}`,
       '--dashboard-bg-800-rgb': `${raisedRgb.r} ${raisedRgb.g} ${raisedRgb.b}`,
       '--dashboard-bg-700-rgb': `${highRgb.r} ${highRgb.g} ${highRgb.b}`,
+      '--dashboard-fg': foreground,
+      '--dashboard-muted': muted,
     };
     if (primary.toLowerCase() === '#d97706') {
       return {
@@ -45,6 +49,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         '--couro-600': '#D97706',
         '--couro-700': '#B45309',
         '--couro-900': '#78350F',
+        '--couro-on': '#1C1917',
       };
     }
     return {
@@ -54,6 +59,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       '--couro-600': primary,
       '--couro-700': shade(primary, -34),
       '--couro-900': shade(primary, -65),
+      '--couro-on': readableOn(primary),
     };
   }, [primaryColor, backgroundColor]);
 
