@@ -33,9 +33,10 @@ export function useAdminDashboard() {
   const upcomingAppointments = useMemo(
     () =>
       appointments
-        .filter((a) => (a.status === 'agendado' || a.status === 'confirmado'))
+        .filter((a) => a.dateIso >= today && (a.status === 'agendado' || a.status === 'confirmado'))
+        .sort((a, b) => a.dateIso.localeCompare(b.dateIso) || a.time.localeCompare(b.time))
         .slice(0, 6),
-    [appointments],
+    [appointments, today],
   );
 
   const realtimeConnected = useSyncExternalStore(
