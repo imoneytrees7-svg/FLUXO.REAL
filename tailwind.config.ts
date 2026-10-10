@@ -9,6 +9,7 @@ const config: Config = {
   ],
   theme: {
     extend: {
+      fontWeight: { '700': '700', '800': '800' },
       fontFamily: {
         display: ['var(--font-fraunces)', 'serif'],
         sans: ['var(--font-geist-sans)', 'system-ui', 'sans-serif'],
