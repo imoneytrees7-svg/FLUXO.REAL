@@ -19,7 +19,7 @@ const nextConfig = {
             "object-src 'none'",
             "frame-ancestors 'self'",
             "form-action 'self' https://accounts.google.com",
-            "script-src 'self' 'unsafe-inline' https://connect.facebook.net https://www.googletagmanager.com",
+            "script-src 'self' 'unsafe-inline' https://connect.facebook.net https://www.googletagmanager.com https://app.secureprivacy.ai",
             "style-src 'self' 'unsafe-inline'",
             "img-src 'self' data: blob: https:",
             "font-src 'self' data: https:",
