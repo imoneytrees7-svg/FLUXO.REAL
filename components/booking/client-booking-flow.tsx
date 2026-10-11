@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { generateDaySlots } from '@/lib/booking-data';
 import { getActiveServices, subscribeServices } from '@/lib/service-store';
 import type { BookingStep, PastAppointment, BookingBarber } from '@/lib/booking-types';
+import { trackGoogleAnalyticsEvent } from '@/components/analytics/google-analytics';
 import type { Service } from '@/lib/services-data';
 import type { Barber } from '@/lib/barber-types';
 import { confirmBooking } from '@/lib/booking-payment-service';
@@ -303,6 +304,7 @@ export function ClientBookingFlow({
 
       setConfirming(false);
       setConfirmed(true);
+      if (publicShopId) trackGoogleAnalyticsEvent('booking_confirmed');
       notifySuccess(
         'Agendamento realizado com sucesso!',
         `Esperamos você em ${dateIso.split('-').reverse().join('/')} às ${selectedTime}.`,
