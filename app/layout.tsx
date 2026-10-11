@@ -2,6 +2,7 @@ import './globals.css';
 import type { Metadata } from 'next';
 import { Fraunces, Inter } from 'next/font/google';
 import { Toaster } from '@/components/ui/toaster';
+import { GoogleAnalytics } from '@/components/analytics/google-analytics';
 
 const fraunces = Fraunces({
   subsets: ['latin'],
@@ -31,6 +32,7 @@ export default function RootLayout({
     <html lang="pt-BR" className={`${fraunces.variable} ${geistSans.variable}`}>
       <body className="font-sans antialiased">
         {children}
+        <GoogleAnalytics measurementId={process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID} />
         <Toaster />
       </body>
     </html>
