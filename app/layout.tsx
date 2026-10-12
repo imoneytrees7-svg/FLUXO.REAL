@@ -1,6 +1,7 @@
 import './globals.css';
 import type { Metadata } from 'next';
 import { Fraunces, Inter } from 'next/font/google';
+import Script from 'next/script';
 import { Toaster } from '@/components/ui/toaster';
 import { GoogleAnalytics } from '@/components/analytics/google-analytics';
 
@@ -31,6 +32,10 @@ export default function RootLayout({
   return (
     <html lang="pt-BR" className={`${fraunces.variable} ${geistSans.variable}`}>
       <body className="font-sans antialiased">
+        <Script
+          src="https://app.secureprivacy.ai/script/6acba5beba1c3c421efb83d0.js"
+          strategy="beforeInteractive"
+        />
         {children}
         <GoogleAnalytics measurementId={process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID} />
         <Toaster />
