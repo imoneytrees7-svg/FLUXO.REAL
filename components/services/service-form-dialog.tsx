@@ -89,7 +89,7 @@ export function ServiceFormDialog({ open, service, onOpenChange, onSave }: Servi
     try {
       await onSave({
         title: title.trim(),
-        description: description.trim() || 'Descrição do serviço.',
+        description: description.trim(),
         durationMinutes,
         price: parseNum(price),
         commissionPct: Math.min(100, parseNum(commissionPct)),
@@ -127,14 +127,16 @@ export function ServiceFormDialog({ open, service, onOpenChange, onSave }: Servi
             />
           </Field>
 
-          <Field label="Descrição Curta">
+          <Field label="Descrição do serviço">
             <textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              rows={2}
-              placeholder="Uma frase sobre a experiência oferecida..."
-              className={cn(inputCls, 'resize-none')}
+              rows={4}
+              maxLength={500}
+              placeholder="Descreva o que será feito e o que está incluído. O cliente verá esta informação antes de confirmar o agendamento."
+              className={cn(inputCls, 'resize-y')}
             />
+            <p className="mt-1 text-xs text-zinc-500">{description.length}/500 caracteres</p>
           </Field>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

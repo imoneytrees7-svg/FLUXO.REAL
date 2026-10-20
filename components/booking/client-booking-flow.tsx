@@ -885,9 +885,16 @@ export function ClientBookingFlow({
                 />
                 <div className="min-w-0 flex-1">
                   <h3 className="font-display text-lg font-700 text-white">{selectedService.title}</h3>
-                  <p className="mt-0.5 text-xs text-zinc-400 leading-relaxed line-clamp-2">
-                    {selectedService.description}
-                  </p>
+                  {selectedService.description?.trim() && (
+                    <div className="mt-2">
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
+                        O que será feito
+                      </p>
+                      <p className="mt-0.5 whitespace-pre-line break-words text-xs leading-relaxed text-zinc-300">
+                        {selectedService.description}
+                      </p>
+                    </div>
+                  )}
                 </div>
               </div>
 
