@@ -64,7 +64,7 @@ export async function POST(request: NextRequest) {
     }
     const { data: service, error: serviceError } = await db.from('services')
       .select('id,title,price,duration_minutes,commission_pct')
-      .eq('id', serviceId).eq('barbershop_id', shopId).eq('active', true).maybeSingle();
+      .eq('id', serviceId).eq('barbershop_id', shopId).eq('active', true).eq('online_booking_enabled', true).maybeSingle();
     if (serviceError || !service) return NextResponse.json({ error: 'Serviço indisponível.' }, { status: 404 });
 
     const depositEnabled = shop.deposit_enabled === true;

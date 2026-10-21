@@ -2,6 +2,7 @@ import type { Service } from '@/lib/services-data';
 
 export type BarberService = Service & {
   active: boolean;
+  onlineBookingEnabled: boolean;
   commissionPct: number;
 };
 
@@ -14,6 +15,7 @@ export type ServiceFormValues = {
   category: string;
   image?: string;
   active: boolean;
+  onlineBookingEnabled: boolean;
 };
 
 export type FinancialPeriod = 'today' | '7d' | '14d' | '28d' | '90d' | 'month';

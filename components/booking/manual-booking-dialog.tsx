@@ -181,7 +181,7 @@ export function ManualBookingDialog({ open, onOpenChange }: Props) {
               <option value="">Selecione...</option>
               {services.map((s) => (
                 <option key={s.id} value={s.id}>
-                  {s.title} — R$ {s.price} ({s.durationMinutes}min)
+                  {s.title}{s.onlineBookingEnabled === false ? ' — somente interno' : ''} — R$ {s.price} ({s.durationMinutes}min)
                 </option>
               ))}
             </select>
@@ -233,6 +233,11 @@ export function ManualBookingDialog({ open, onOpenChange }: Props) {
             </div>
           </Field>
 
+          {selectedService?.onlineBookingEnabled === false && (
+            <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+              Serviço interno: não aparece no link público, mas este agendamento manual pode ser criado normalmente.
+            </p>
+          )}
           {selectedService && (
             <div className="rounded-xl border border-chumbo-700 bg-chumbo-900 p-3 text-sm">
               <div className="flex items-center justify-between">

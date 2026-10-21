@@ -88,8 +88,8 @@ export async function GET(request: NextRequest) {
         .select('id,name,specialty,photo_url,only_fixed_clients,schedule')
         .eq('barbershop_id', shop.id).eq('active', true).order('name'),
       db.from('services')
-        .select('id,title,description,category,duration_minutes,price,image_url,active,sort_order')
-        .eq('barbershop_id', shop.id).eq('active', true).order('sort_order'),
+        .select('id,title,description,category,duration_minutes,price,image_url,active,online_booking_enabled,sort_order')
+        .eq('barbershop_id', shop.id).eq('active', true).eq('online_booking_enabled', true).order('sort_order'),
     ]);
     if (professionalError) throw professionalError;
     if (serviceError) throw serviceError;
