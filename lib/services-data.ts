@@ -7,6 +7,7 @@ export type Service = {
   price: number;
   image: string;
   category: string;
+  onlineBookingEnabled?: boolean;
 };
 
 export const services: Service[] = [

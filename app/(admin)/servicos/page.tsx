@@ -65,9 +65,14 @@ export default function ServicosPage() {
       if (isEdit && formTarget.service.image !== values.image) {
         void deleteServiceCover(formTarget.service.image);
       }
+      const visibilityMessage = !values.active
+        ? 'O serviço está inativo e não pode receber agendamentos.'
+        : values.onlineBookingEnabled
+          ? 'O serviço está disponível no link público e no painel.'
+          : 'O serviço ficou disponível para agendamentos internos e oculto do link público.';
       notifySuccess(
         isEdit ? 'Serviço atualizado!' : 'Serviço cadastrado!',
-        `${values.title} já aparece na vitrine de agendamento.`,
+        `${values.title}: ${visibilityMessage}`,
       );
     } catch (error) {
       notifyError('Erro ao salvar serviço', error instanceof Error ? error.message : 'Verifique os dados e tente novamente.');
@@ -205,6 +210,7 @@ export default function ServicosPage() {
               <p className="truncate text-sm font-semibold text-zinc-100">{service.title}</p>
               <p className="text-[11px] text-zinc-500 tnum">
                 {service.duration} • R$ {service.price} • {service.commissionPct}% comissão (R$ {Math.round((service.price * service.commissionPct) / 100)},00)
+                {service.active && !service.onlineBookingEnabled && <span className="ml-1 font-semibold text-amber-400">• Somente interno</span>}
               </p>
             </div>
             <button

@@ -39,6 +39,7 @@ export function ServiceFormDialog({ open, service, onOpenChange, onSave }: Servi
   const [category, setCategory] = useState('Corte');
   const [image, setImage] = useState('');
   const [active, setActive] = useState(true);
+  const [onlineBookingEnabled, setOnlineBookingEnabled] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState('');
@@ -54,6 +55,7 @@ export function ServiceFormDialog({ open, service, onOpenChange, onSave }: Servi
     setCategory(service?.category ?? 'Corte');
     setImage(service?.image ?? '');
     setActive(service?.active ?? true);
+    setOnlineBookingEnabled(service?.onlineBookingEnabled ?? true);
   }, [open, service]);
 
   const parseNum = (v: string) => Number(v.replace(/\D/g, '') || '0');
@@ -96,6 +98,7 @@ export function ServiceFormDialog({ open, service, onOpenChange, onSave }: Servi
         category,
         image: image || undefined,
         active,
+        onlineBookingEnabled,
       });
       onOpenChange(false);
     } catch {
@@ -286,10 +289,20 @@ export function ServiceFormDialog({ open, service, onOpenChange, onSave }: Servi
           </div>
 
           <ToggleRow
-            title="Visibilidade"
-            description={active ? 'Ativo — aparece na vitrine de agendamento' : 'Inativo — oculto dos clientes'}
+            title="Ativo no sistema"
+            description={active
+              ? 'Disponível para agendamentos internos e, se habilitado, para clientes online.'
+              : 'Inativo — não pode receber novos agendamentos.'}
             checked={active}
             onChange={setActive}
+          />
+          <ToggleRow
+            title="Mostrar no link de agendamento"
+            description={onlineBookingEnabled
+              ? 'O cliente poderá encontrar e reservar este serviço no link público.'
+              : 'Oculto do link público; continua disponível para agendamento manual enquanto estiver ativo.'}
+            checked={onlineBookingEnabled}
+            onChange={setOnlineBookingEnabled}
           />
         </div>
 

@@ -16,7 +16,7 @@ function notify() {
 
 function seedFromDefaults(): BarberService[] {
   if (USE_MOCK_DATA) {
-    return seedServices.map((s) => ({ ...s, active: true, commissionPct: 50 }));
+    return seedServices.map((s) => ({ ...s, active: true, onlineBookingEnabled: true, commissionPct: 50 }));
   }
   return [];
 }
@@ -59,6 +59,7 @@ type ServiceRow = {
   commission_pct: number | string;
   image_url: string | null;
   active: boolean;
+  online_booking_enabled: boolean;
   sort_order: number;
 };
 
@@ -75,6 +76,7 @@ function mapRow(row: ServiceRow): BarberService {
     commissionPct: Number(row.commission_pct),
     image: row.image_url ?? pickUnusedImage(),
     active: row.active,
+    onlineBookingEnabled: row.online_booking_enabled !== false,
   };
 }
 
@@ -124,7 +126,12 @@ export function getActiveServices(): Service[] {
       price: s.price,
       image: s.image,
       category: s.category,
+      onlineBookingEnabled: s.onlineBookingEnabled,
     }));
+}
+
+export function getPublicActiveServices(): Service[] {
+  return getActiveServices().filter((service) => service.onlineBookingEnabled !== false);
 }
 
 export async function upsertService(
@@ -150,6 +157,7 @@ export async function upsertService(
       commission_pct: values.commissionPct,
       image_url: values.image ?? null,
       active: values.active,
+      online_booking_enabled: values.onlineBookingEnabled,
     };
     const query = id
       ? supabase.from('services').update(row).eq('id', id).eq('barbershop_id', shopId)
@@ -219,6 +227,7 @@ function syncSeed(updated: BarberService): void {
   if (seed) {
     seed.title = updated.title;
     seed.description = updated.description;
+    seed.onlineBookingEnabled = updated.onlineBookingEnabled;
     seed.duration = updated.duration;
     seed.durationMinutes = updated.durationMinutes;
     seed.price = updated.price;
@@ -234,6 +243,7 @@ function syncSeed(updated: BarberService): void {
       price: updated.price,
       image: updated.image,
       category: updated.category,
+      onlineBookingEnabled: updated.onlineBookingEnabled,
     });
   }
 }

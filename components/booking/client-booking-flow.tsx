@@ -3,7 +3,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { generateDaySlots } from '@/lib/booking-data';
-import { getActiveServices, subscribeServices } from '@/lib/service-store';
+import { getPublicActiveServices, subscribeServices } from '@/lib/service-store';
 import type { BookingStep, PastAppointment, BookingBarber } from '@/lib/booking-types';
 import { trackGoogleAnalyticsEvent } from '@/components/analytics/google-analytics';
 import type { Service } from '@/lib/services-data';
@@ -133,12 +133,12 @@ export function ClientBookingFlow({
   publicServices,
 }: ClientBookingFlowProps) {
   const router = useRouter();
-  const [storeServices, setStoreServices] = useState(() => publicServices ?? getActiveServices());
+  const [storeServices, setStoreServices] = useState(() => publicServices ?? getPublicActiveServices());
 
   useEffect(() => {
     if (publicServices !== undefined) return;
-    const unsubscribe = subscribeServices(() => setStoreServices(getActiveServices()));
-    setStoreServices(getActiveServices());
+    const unsubscribe = subscribeServices(() => setStoreServices(getPublicActiveServices()));
+    setStoreServices(getPublicActiveServices());
     return unsubscribe;
   }, [publicServices]);
 
