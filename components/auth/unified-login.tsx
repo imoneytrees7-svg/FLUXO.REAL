@@ -388,6 +388,16 @@ export function UnifiedLogin({
               {tab === 'signup' && accountType === 'owner' && inviteCode.trim() ? 'Para usar convite, cadastre-se com e-mail' : 'Entrar com Google'}
             </button>
           )}
+
+          {tab === 'signin' && !isMockMode() && (
+            <button
+              type="button"
+              onClick={() => router.push('/redefinir-senha')}
+              className="mt-2 w-full text-center text-sm text-white/80 transition-colors hover:text-white"
+            >
+              Redefinir senha
+            </button>
+          )}
         </div>
 
         <p className="mt-6 text-center text-xs text-zinc-500">
